@@ -39,7 +39,7 @@ jobs:
           done
           pkill -f "net.neoforged.devlaunch" || true
           kill $pid 2>/dev/null || true
-          echo "==== selftest lines"; grep -E "LCS-SELFTEST|lillianscrossstitch" client.log | cut -c1-600 | head -150
+          echo "==== selftest lines"; grep -E "LCS-SELFTEST|hobbycrossstitch" client.log | cut -c1-600 | head -150
           echo "==== errors"; grep -nE "ERROR|Exception|Caused by|\tat net\.igobyjake|FATAL|Missing|missing" client.log | grep -vE "Narrator|narrator|realms|authlib|yggdrasil|ALSA|OpenAL|sound|Sound|audio" | cut -c1-400 | head -120
           echo "==== tail"; tail -40 client.log | cut -c1-400
       - name: screenshots

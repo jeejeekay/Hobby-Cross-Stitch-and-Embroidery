@@ -1,7 +1,7 @@
-# Lillian's Cross Stitch (Minecraft 26.3, NeoForge)
+# Hobby Cross Stitch and Embroidery (Minecraft 26.3, NeoForge)
 
 Make cross stitch and embroidery in Minecraft, then frame it and hang it on a wall.
-Mod id `lillianscrossstitch`. This branch is the NeoForge 26.3 version; the project is in `neoforge/`.
+Mod id `hobbycrossstitch`. This branch is the NeoForge 26.3 version; the project is in `neoforge/`.
 
 ## How it plays
 
@@ -23,8 +23,8 @@ Mod id `lillianscrossstitch`. This branch is the NeoForge 26.3 version; the proj
    - **Lines** mode sews embroidery lines from one corner to another (right click removes one).
    - Undo is Ctrl+Z. **Reset** wipes the cloth (it asks first, and Undo brings it back).
 4. The **pattern viewer** shows a picture or PDF of a pattern next to your work: press *Pattern...* (files in
-   `config/lillianscrossstitch/reference`) or drop a file on the game window. Wheel zooms, drag moves.
-5. **Save** writes the whole cloth to `config/lillianscrossstitch/patterns` as an Open Cross Stitch (`.oxs`)
+   `config/hobbycrossstitch/reference`) or drop a file on the game window. Wheel zooms, drag moves.
+5. **Save** writes the whole cloth to `config/hobbycrossstitch/patterns` as an Open Cross Stitch (`.oxs`)
    file, the format other cross stitch programs read and write. **Load** (or dropping an `.oxs` file on
    the window) brings one back.
 6. **Take Off Hoop** gives you the finished **Cross Stitch**. Craft it with paper to make copies (like

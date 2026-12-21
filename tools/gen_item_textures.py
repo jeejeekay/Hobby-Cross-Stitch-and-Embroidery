@@ -4,7 +4,7 @@ Jake hand-edits the PNGs afterwards; only re-run this for items that have no han
 import math, os, sys
 from PIL import Image
 
-OUT = 'neoforge/src/main/resources/assets/lillianscrossstitch/textures/item'
+OUT = 'neoforge/src/main/resources/assets/hobbycrossstitch/textures/item'
 WOOD_D, WOOD_M, WOOD_L = (107, 74, 43, 255), (138, 98, 56, 255), (176, 138, 82, 255)
 CLOTH, WEAVE = (242, 237, 224, 255), (224, 217, 200, 255)
 RED_L, RED, RED_D = (249, 51, 88, 255), (227, 29, 66, 255), (190, 20, 50, 255)
