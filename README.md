@@ -1,4 +1,4 @@
-# Lillian's Cross Stitch
+# Hobby Cross Stitch and Embroidery
 
 A Minecraft mod for making and displaying cross stitch and embroidery.
 
