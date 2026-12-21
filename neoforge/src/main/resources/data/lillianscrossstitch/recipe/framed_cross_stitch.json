@@ -1,9 +1,0 @@
-{
-  "type": "minecraft:crafting_transmute",
-  "category": "misc",
-  "input": "lillianscrossstitch:cross_stitch",
-  "material": "lillianscrossstitch:frame",
-  "result": {
-    "id": "lillianscrossstitch:framed_cross_stitch"
-  }
-}
