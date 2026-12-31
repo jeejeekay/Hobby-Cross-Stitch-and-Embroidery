@@ -3,7 +3,7 @@
   "add_material_count_to_result": true,
   "category": "misc",
   "group": "cross_stitch_copy",
-  "input": "hobbycrossstitch:cross_stitch",
+  "input": "hobbycrossstitch:framed_cross_stitch",
   "material": "minecraft:paper",
   "material_count": {
     "max": 8,
