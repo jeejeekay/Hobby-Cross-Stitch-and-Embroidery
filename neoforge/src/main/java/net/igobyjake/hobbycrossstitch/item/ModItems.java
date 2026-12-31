@@ -4,6 +4,7 @@ import net.igobyjake.hobbycrossstitch.HobbyCrossStitch;
 import net.igobyjake.hobbycrossstitch.block.ModBlocks;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -31,7 +32,7 @@ public final class ModItems {
             .build());
 
     static {
-        ITEMS.addAlias(HobbyCrossStitch.id("cross_stitch"), HobbyCrossStitch.id("framed_cross_stitch"));
+        ITEMS.addAlias(Identifier.fromNamespaceAndPath(HobbyCrossStitch.MOD_ID, "cross_stitch"), Identifier.fromNamespaceAndPath(HobbyCrossStitch.MOD_ID, "framed_cross_stitch"));
     }
 
     private ModItems() {}
