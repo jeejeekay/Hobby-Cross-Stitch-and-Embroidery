@@ -596,6 +596,7 @@ public final class SelfTest {
                         sp.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.HOOP.get()));
                     } else {
                         sp.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(ModItems.HOOP.get()));
+                        sp.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
                     }
                 });
                 wait = 20;
@@ -615,6 +616,7 @@ public final class SelfTest {
                     log("BACK on the server: main " + sp.getMainHandItem() + sp.getMainHandItem().get(ModComponents.PATTERN.get()) + ", off " + sp.getOffhandItem() + sp.getOffhandItem().get(ModComponents.PATTERN.get()));
                 });
                 backOnHoop++;
+                if (backOnHoop == 2) server.execute(() -> server.getPlayerList().getPlayers().get(0).setGameMode(net.minecraft.world.level.GameType.SURVIVAL));
                 if (h != null) press(s, "Take Off Hoop");
                 wait = 20;
                 stage = 19;
