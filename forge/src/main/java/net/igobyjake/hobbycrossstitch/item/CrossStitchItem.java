@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.function.Consumer;
 import net.igobyjake.hobbycrossstitch.PieceData;
 import net.igobyjake.hobbycrossstitch.pattern.StitchPattern;
+import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
@@ -47,5 +48,6 @@ public class CrossStitchItem extends Item {
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> lines, TooltipFlag flag) {
         PatternTooltip.add(stack, lines::add);
+        if (PieceData.hasPattern(stack)) lines.add(Component.translatable("tooltip.hobbycrossstitch.back_on_hoop").withStyle(ChatFormatting.DARK_GRAY));
     }
 }
