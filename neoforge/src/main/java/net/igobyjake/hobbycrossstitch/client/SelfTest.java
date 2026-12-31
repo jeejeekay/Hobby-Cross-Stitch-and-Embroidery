@@ -48,7 +48,7 @@ import org.slf4j.Logger;
 /** CI only (never on the mc/ branches): drives the real client and takes screenshots. */
 public final class SelfTest {
     private static final Logger LOG = LogUtils.getLogger();
-    private static boolean backOnHoop;
+    private static int backOnHoop;
     private static int stage, wait, total;
     private static final int BX = 0, BY = 120, BZ = 0;
 
@@ -577,39 +577,43 @@ public final class SelfTest {
                     for (int i = 0; i < sp.getInventory().getContainerSize(); i++) {
                         ItemStack st = sp.getInventory().getItem(i);
                         if (!st.isEmpty()) log("inventory " + i + ": " + st + " pattern=" + st.get(ModComponents.PATTERN.get()) + " round=" + st.get(ModComponents.ROUND.get()));
-                        if (st.is(ModItems.CROSS_STITCH.get())) {
+                        if (st.is(ModItems.FRAMED_CROSS_STITCH.get())) {
                             sp.getInventory().setItem(i, ItemStack.EMPTY);
                             sp.setItemInHand(InteractionHand.MAIN_HAND, st);
                         }
                     }
                 });
                 wait = 20;
-                stage = backOnHoop ? 20 : 190;
+                stage = backOnHoop >= 2 ? 20 : 190;
             }
             case 190 -> {
                 IntegratedServer server = mc.getSingleplayerServer();
                 server.execute(() -> {
                     ServerPlayer sp = server.getPlayerList().getPlayers().get(0);
-                    sp.setItemInHand(InteractionHand.OFF_HAND, sp.getMainHandItem());
-                    sp.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.HOOP.get()));
+                    if (backOnHoop == 0) {
+                        sp.setItemInHand(InteractionHand.OFF_HAND, sp.getMainHandItem());
+                        sp.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.HOOP.get()));
+                    } else {
+                        sp.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(ModItems.HOOP.get()));
+                    }
                 });
                 wait = 20;
                 stage = 191;
             }
             case 191 -> {
-                log("BACK expecting " + mc.player.getOffhandItem().get(ModComponents.PATTERN.get()) + " round " + ModComponents.isRound(mc.player.getOffhandItem()));
+                log("BACK expecting " + mc.player.getMainHandItem() + " / " + mc.player.getOffhandItem() + " round " + ModComponents.isRound(mc.player.getOffhandItem()));
                 mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
                 wait = 20;
                 stage = 192;
             }
             case 192 -> {
-                log("BACK on the hoop: screen " + (h == null ? "none" : draftOf(h).stitchCount() + " stitches, round " + h.round) + ", other hand " + mc.player.getOffhandItem() + ", hoop on the client " + mc.player.getMainHandItem().get(ModComponents.PATTERN.get()));
+                log("BACK on the hoop: screen " + (h == null ? "none" : draftOf(h).stitchCount() + " stitches, round " + h.round) + ", main " + mc.player.getMainHandItem() + mc.player.getMainHandItem().get(ModComponents.PATTERN.get()) + ", off " + mc.player.getOffhandItem() + mc.player.getOffhandItem().get(ModComponents.PATTERN.get()));
                 IntegratedServer server = mc.getSingleplayerServer();
                 server.execute(() -> {
                     ServerPlayer sp = server.getPlayerList().getPlayers().get(0);
-                    log("BACK on the server: hoop " + sp.getMainHandItem().get(ModComponents.PATTERN.get()) + " round " + ModComponents.isRound(sp.getMainHandItem()) + ", other hand " + sp.getOffhandItem());
+                    log("BACK on the server: main " + sp.getMainHandItem() + sp.getMainHandItem().get(ModComponents.PATTERN.get()) + ", off " + sp.getOffhandItem() + sp.getOffhandItem().get(ModComponents.PATTERN.get()));
                 });
-                backOnHoop = true;
+                backOnHoop++;
                 if (h != null) press(s, "Take Off Hoop");
                 wait = 20;
                 stage = 19;
