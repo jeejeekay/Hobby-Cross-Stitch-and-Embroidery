@@ -32,7 +32,7 @@ public class HoopItem extends Item {
     @Override
     public InteractionResult use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
-        if (!stack.has(ModComponents.PATTERN.get()) && !putBackOn(level, player, stack, otherHand(hand))) {
+        if (!stack.has(ModComponents.PATTERN.get()) && !putBackOn(player, stack, otherHand(hand))) {
             boolean free = player.hasInfiniteMaterials();
             int paperSlot = free ? -1 : findPaper(player.getInventory());
             if (!free && paperSlot < 0) {
@@ -56,14 +56,13 @@ public class HoopItem extends Item {
      * Puts one finished piece from that hand back on the empty hoop, stitches, name and shape. How it was
      * going to be framed is not kept: that is chosen again once it comes off. False when there is no piece there.
      */
-    private static boolean putBackOn(Level level, Player player, ItemStack hoop, InteractionHand hand) {
+    private static boolean putBackOn(Player player, ItemStack hoop, InteractionHand hand) {
         ItemStack piece = player.getItemInHand(hand);
         if (!(piece.getItem() instanceof CrossStitchItem) || !piece.has(ModComponents.PATTERN.get())) return false;
-        if (!level.isClientSide()) {
-            hoop.set(ModComponents.PATTERN.get(), piece.get(ModComponents.PATTERN.get()));
-            ModComponents.setRound(hoop, ModComponents.isRound(piece));
-            piece.shrink(1);
-        }
+        // on both sides: the screen opens at once and has to show these stitches, not a bare cloth
+        hoop.set(ModComponents.PATTERN.get(), piece.get(ModComponents.PATTERN.get()));
+        ModComponents.setRound(hoop, ModComponents.isRound(piece));
+        piece.shrink(1);
         return true;
     }
 
