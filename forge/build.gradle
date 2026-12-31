@@ -18,8 +18,16 @@ repositories {
     mavenCentral()
 }
 
+// ci/photo only: the photo studio, a second little mod that builds the scenes and takes the pictures
+sourceSets {
+    photo {
+        compileClasspath += sourceSets.main.output
+    }
+}
+
 legacyForge {
     version = "${minecraft_version}-${forge_version}"
+    addModdingDependenciesTo sourceSets.photo
 
     runs {
         client {
@@ -53,6 +61,15 @@ dependencies {
         additionalRuntimeClasspath("org.apache.pdfbox:${name}:${pdfbox_version}") { transitive = false }
     }
     compileOnly 'commons-logging:commons-logging:1.2'
+}
+
+java {
+    registerFeature('photo') {
+        usingSourceSet(sourceSets.photo)
+    }
+}
+obfuscation {
+    reobfuscate(tasks.named('photoJar', Jar), sourceSets.photo)
 }
 
 tasks.withType(ProcessResources).configureEach {

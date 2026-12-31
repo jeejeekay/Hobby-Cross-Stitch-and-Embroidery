@@ -1,0 +1,14 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="MIT"
+[[mods]]
+modId="hcsphoto"
+version="1"
+displayName="Photo studio"
+description="Builds rooms and takes pictures of them (never released)."
+[[dependencies.hcsphoto]]
+    modId="hobbycrossstitch"
+    mandatory=true
+    versionRange="[0,)"
+    ordering="AFTER"
+    side="BOTH"
