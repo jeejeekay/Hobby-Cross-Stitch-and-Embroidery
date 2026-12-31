@@ -37,11 +37,13 @@ public class FramedCrossStitchItem extends BlockItem {
         InteractionHand other = HoopItem.otherHand(hand);
         ItemStack hoop = player.getItemInHand(other);
         if (hoop.getItem() instanceof HoopItem && !PieceData.hasPattern(hoop)) {
-            // a new stack for what is left: in creative the game would give the old one its count back
+            // what is left goes in the hand here, and the old stack is handed back untouched:
+            // in creative the game would otherwise give it its count back
             ItemStack left = stack.copy();
             HoopItem.putBackOn(hoop, left);
+            player.setItemInHand(hand, left);
             if (level.isClientSide) HoopItem.openScreen.accept(other);
-            return InteractionResultHolder.sidedSuccess(left, level.isClientSide);
+            return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
         }
         if (level.isClientSide) {
             openDisplayScreen.accept(hand);
