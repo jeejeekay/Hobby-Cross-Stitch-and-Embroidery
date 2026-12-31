@@ -27,7 +27,8 @@ Mod id `hobbycrossstitch`. This branch is the Forge 1.20.1 version; the project 
 5. **Save** writes the whole cloth to `config/hobbycrossstitch/patterns` as an Open Cross Stitch (`.oxs`)
    file, the format other cross stitch programs read and write. **Load** (or dropping an `.oxs` file on
    the window) brings one back.
-6. **Take Off Hoop** gives you the finished **Cross Stitch**. Craft it with paper to make copies (like
+6. **Take Off Hoop** gives you the finished **Cross Stitch**. To stitch on it again, hold it in your
+   other hand and use an empty hoop: it goes back on. Craft it with paper to make copies (like
    copying a map), or with a **Cross Stitch Frame** to get a framed piece.
 7. Use a finished or framed piece **in the air** to choose its framing: square or round, the stitch size (from 256 to 32 stitches
    to a block; 128 is normal), how much bare cloth shows around the stitching, and where
