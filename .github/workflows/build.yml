@@ -16,8 +16,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - loader: neoforge
-            java: "25"
+          - loader: forge
+            java: "17"
     defaults:
       run:
         working-directory: ${{ matrix.loader }}

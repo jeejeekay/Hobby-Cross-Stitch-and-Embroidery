@@ -1,0 +1,78 @@
+plugins {
+    id 'java-library'
+    id 'idea'
+    id 'net.neoforged.moddev.legacyforge' version '2.0.123'
+}
+
+version = mod_version
+group = mod_group_id
+
+// The jar is named hobbycrossstitch-forge-mc<Minecraft version>-<mod version>.jar
+base {
+    archivesName = "${mod_id}-forge-mc${mc_label}"
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+
+repositories {
+    mavenCentral()
+}
+
+legacyForge {
+    version = "${minecraft_version}-${forge_version}"
+
+    runs {
+        client {
+            client()
+        }
+        server {
+            server()
+            programArgument '--nogui'
+        }
+        gameTestServer {
+            type = 'gameTestServer'
+            programArgument '--nogui'
+        }
+        configureEach {
+            logLevel = org.slf4j.event.Level.INFO
+        }
+    }
+
+    mods {
+        "${mod_id}" {
+            sourceSet(sourceSets.main)
+        }
+    }
+}
+
+dependencies {
+    // PDFBox reads PDF patterns. It is packed inside the mod jar, so players need nothing extra.
+    ['pdfbox', 'pdfbox-io', 'fontbox'].each { name ->
+        implementation("org.apache.pdfbox:${name}:${pdfbox_version}") { transitive = false }
+        jarJar("org.apache.pdfbox:${name}:${pdfbox_version}") { transitive = false }
+        additionalRuntimeClasspath("org.apache.pdfbox:${name}:${pdfbox_version}") { transitive = false }
+    }
+    compileOnly 'commons-logging:commons-logging:1.2'
+}
+
+tasks.withType(ProcessResources).configureEach {
+    var replaceProperties = [
+            minecraft_version_range: minecraft_version_range,
+            forge_version_range    : forge_version_range,
+            loader_version_range   : loader_version_range,
+            mod_id                 : mod_id,
+            mod_name               : mod_name,
+            mod_license            : mod_license,
+            mod_version            : mod_version,
+            mod_authors            : mod_authors,
+            mod_description        : mod_description
+    ]
+    inputs.properties replaceProperties
+    filesMatching(['META-INF/mods.toml']) {
+        expand replaceProperties
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}

@@ -1,0 +1,7 @@
+{
+  "type": "hobbycrossstitch:transmute",
+  "category": "misc",
+  "input": { "item": "hobbycrossstitch:cross_stitch" },
+  "material": { "item": "hobbycrossstitch:frame" },
+  "result": { "item": "hobbycrossstitch:framed_cross_stitch" }
+}
