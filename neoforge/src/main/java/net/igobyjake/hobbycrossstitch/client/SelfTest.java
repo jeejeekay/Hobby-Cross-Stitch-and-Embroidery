@@ -580,6 +580,7 @@ public final class SelfTest {
                         if (st.is(ModItems.FRAMED_CROSS_STITCH.get())) {
                             sp.getInventory().setItem(i, ItemStack.EMPTY);
                             sp.setItemInHand(InteractionHand.MAIN_HAND, st);
+                            if (backOnHoop >= 2) sp.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
                         }
                     }
                 });
