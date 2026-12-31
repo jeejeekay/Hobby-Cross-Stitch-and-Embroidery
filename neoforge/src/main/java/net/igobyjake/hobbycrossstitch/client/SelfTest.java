@@ -48,6 +48,7 @@ import org.slf4j.Logger;
 /** CI only (never on the mc/ branches): drives the real client and takes screenshots. */
 public final class SelfTest {
     private static final Logger LOG = LogUtils.getLogger();
+    private static boolean backOnHoop;
     private static int stage, wait, total;
     private static final int BX = 0, BY = 120, BZ = 0;
 
@@ -583,7 +584,35 @@ public final class SelfTest {
                     }
                 });
                 wait = 20;
-                stage = 20;
+                stage = backOnHoop ? 20 : 190;
+            }
+            case 190 -> {
+                IntegratedServer server = mc.getSingleplayerServer();
+                server.execute(() -> {
+                    ServerPlayer sp = server.getPlayerList().getPlayers().get(0);
+                    sp.setItemInHand(InteractionHand.OFF_HAND, sp.getMainHandItem());
+                    sp.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.HOOP.get()));
+                });
+                wait = 20;
+                stage = 191;
+            }
+            case 191 -> {
+                log("BACK expecting " + mc.player.getOffhandItem().get(ModComponents.PATTERN.get()) + " round " + ModComponents.isRound(mc.player.getOffhandItem()));
+                mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
+                wait = 20;
+                stage = 192;
+            }
+            case 192 -> {
+                log("BACK on the hoop: screen " + (h == null ? "none" : draftOf(h).stitchCount() + " stitches, round " + h.round) + ", other hand " + mc.player.getOffhandItem() + ", hoop on the client " + mc.player.getMainHandItem().get(ModComponents.PATTERN.get()));
+                IntegratedServer server = mc.getSingleplayerServer();
+                server.execute(() -> {
+                    ServerPlayer sp = server.getPlayerList().getPlayers().get(0);
+                    log("BACK on the server: hoop " + sp.getMainHandItem().get(ModComponents.PATTERN.get()) + " round " + ModComponents.isRound(sp.getMainHandItem()) + ", other hand " + sp.getOffhandItem());
+                });
+                backOnHoop = true;
+                if (h != null) press(s, "Take Off Hoop");
+                wait = 20;
+                stage = 19;
             }
             case 20 -> {
                 log("use finished piece -> " + mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND).getClass().getSimpleName());
