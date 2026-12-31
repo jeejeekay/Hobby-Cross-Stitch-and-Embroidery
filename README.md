@@ -27,13 +27,13 @@ Mod id `hobbycrossstitch`. This branch is the NeoForge 26.3 version; the project
 5. **Save** writes the whole cloth to `config/hobbycrossstitch/patterns` as an Open Cross Stitch (`.oxs`)
    file, the format other cross stitch programs read and write. **Load** (or dropping an `.oxs` file on
    the window) brings one back.
-6. **Take Off Hoop** gives you the finished **Cross Stitch**. To stitch on it again, hold it in your
-   other hand and use an empty hoop: it goes back on. Craft it with paper to make copies (like
-   copying a map), or with a **Cross Stitch Frame** to get a framed piece.
-7. Use a finished or framed piece **in the air** to choose its framing: square or round, the stitch size (from 256 to 32 stitches
+6. **Take Off Hoop** gives you the finished **Cross Stitch**, already framed and ready to hang. Craft it with
+   paper to make copies (like copying a map). To stitch on it again, hold it in one hand and an empty hoop
+   in the other and use either: it goes back on the hoop.
+7. Use a finished piece **in the air** to choose its framing: square or round, the stitch size (from 256 to 32 stitches
    to a block; 128 is normal), how much bare cloth shows around the stitching, and where
    the frame sits (moved a square at a time).
-8. Put a framed piece on the **side of any block** and it hangs there like a painting, half a pixel thick. Put it
+8. Put a finished piece on the **side of any block** and it hangs there like a painting, half a pixel thick. Put it
    on **top of a block** and it stands leaning back on a prop, like a photo frame, turned to face you.
 
 The work in progress stays on the hoop when you close the screen.

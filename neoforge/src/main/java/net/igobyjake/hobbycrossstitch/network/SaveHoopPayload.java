@@ -3,7 +3,7 @@ package net.igobyjake.hobbycrossstitch.network;
 import io.netty.buffer.ByteBuf;
 import net.igobyjake.hobbycrossstitch.HobbyCrossStitch;
 import net.igobyjake.hobbycrossstitch.ModComponents;
-import net.igobyjake.hobbycrossstitch.item.CrossStitchItem;
+import net.igobyjake.hobbycrossstitch.item.FramedCrossStitchItem;
 import net.igobyjake.hobbycrossstitch.item.HoopItem;
 import net.igobyjake.hobbycrossstitch.pattern.StitchPattern;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -50,7 +50,7 @@ public record SaveHoopPayload(boolean mainHand, StitchPattern pattern, boolean r
         }
         hoop.remove(ModComponents.PATTERN.get());
         // A cloth nobody stitched on is still just paper. A finished piece starts out the shape of its hoop.
-        ItemStack result = payload.pattern().isBlank() ? new ItemStack(Items.PAPER) : CrossStitchItem.create(payload.pattern());
+        ItemStack result = payload.pattern().isBlank() ? new ItemStack(Items.PAPER) : FramedCrossStitchItem.create(payload.pattern());
         if (!payload.pattern().isBlank()) ModComponents.setRound(result, payload.round());
         if (!player.addItem(result)) player.drop(result, false, Prediction.SERVER_ONLY);
     }

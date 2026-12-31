@@ -3,7 +3,6 @@ package net.igobyjake.hobbycrossstitch.network;
 import io.netty.buffer.ByteBuf;
 import net.igobyjake.hobbycrossstitch.HobbyCrossStitch;
 import net.igobyjake.hobbycrossstitch.ModComponents;
-import net.igobyjake.hobbycrossstitch.item.CrossStitchItem;
 import net.igobyjake.hobbycrossstitch.item.FramedCrossStitchItem;
 import net.igobyjake.hobbycrossstitch.pattern.DisplaySettings;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -32,7 +31,7 @@ public record SetDisplayPayload(boolean mainHand, DisplaySettings display, boole
     /** Runs on the server. */
     public static void handle(SetDisplayPayload payload, IPayloadContext context) {
         ItemStack stack = context.player().getItemInHand(payload.mainHand() ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND);
-        boolean finishedPiece = stack.getItem() instanceof CrossStitchItem || stack.getItem() instanceof FramedCrossStitchItem;
+        boolean finishedPiece = stack.getItem() instanceof FramedCrossStitchItem;
         if (!finishedPiece || !stack.has(ModComponents.PATTERN.get())) return;
         ModComponents.setRound(stack, payload.round());
         if (payload.display().equals(DisplaySettings.DEFAULT)) {
