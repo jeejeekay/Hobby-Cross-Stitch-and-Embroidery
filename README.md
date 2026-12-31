@@ -1,7 +1,7 @@
-# Hobby Cross Stitch and Embroidery (Minecraft 26.3, NeoForge)
+# Hobby Cross Stitch and Embroidery (Minecraft 1.20.1, Forge)
 
 Make cross stitch and embroidery in Minecraft, then frame it and hang it on a wall.
-Mod id `hobbycrossstitch`. This branch is the NeoForge 26.3 version; the project is in `neoforge/`.
+Mod id `hobbycrossstitch`. This branch is the Forge 1.20.1 version; the project is in `forge/`.
 
 ## How it plays
 
@@ -40,7 +40,7 @@ The work in progress stays on the hoop when you close the screen.
 ## Building
 
 GitHub Actions builds every push (repo -> Actions); the jar is attached to each run. On a PC with
-Java 25: `cd neoforge` then `gradlew build`; the jar lands in `neoforge/build/libs`.
+Java 17: `cd forge` then `gradlew build`; the jar lands in `forge/build/libs`.
 
 ## Where things are
 
