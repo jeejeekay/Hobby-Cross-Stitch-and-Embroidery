@@ -1,6 +1,6 @@
 name: check
 on: { push: { branches: ['ci/check-1.20.1'] } }
-permissions: { contents: read }
+permissions: { contents: write }
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -12,3 +12,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - run: cd forge && chmod +x gradlew && ./gradlew build photoJar --console=plain 2>&1 | grep -E "error|\^|symbol|location|BUILD" ; ls build/libs
       - run: bash .github/scripts/check.sh
+      - name: Leave the tested jar where the chat can fetch it
+        run: |
+          mkdir /tmp/jar && cp forge/build/libs/hobbycrossstitch-forge-mc1.20.1-0.1.0.jar /tmp/jar/ && cd /tmp/jar && echo "$GITHUB_SHA" > commit.txt
+          git init -q -b out && git add -A && git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Tested jar"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" out:refs/heads/ci-out/check-1.20.1
