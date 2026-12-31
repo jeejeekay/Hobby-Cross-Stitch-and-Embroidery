@@ -10,6 +10,7 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.state.BlockState;
 import org.joml.Matrix3f;
 import org.joml.Quaternionf;
@@ -40,7 +41,7 @@ public class CrossStitchRenderer implements BlockEntityRenderer<CrossStitchBlock
     public void render(CrossStitchBlockEntity blockEntity, float partialTicks, PoseStack poseStack, MultiBufferSource buffers, int light, int overlay) {
         BlockState block = blockEntity.getBlockState();
         PatternTextures.Piece piece = PatternTextures.get(blockEntity.getPattern(), blockEntity.isRound(), blockEntity.getDisplay());
-        VertexConsumer vertices = buffers.getBuffer(RenderType.entityCutout(piece.texture(System.currentTimeMillis())));
+        ResourceLocation texture = piece.texture(System.currentTimeMillis());
         float w = piece.width(), h = piece.height();
         // "Straight up" in the world. In this version the camera's turn is part of the pose, so it has to
         // be worked out before the piece's own turning is added.
@@ -55,7 +56,8 @@ public class CrossStitchRenderer implements BlockEntityRenderer<CrossStitchBlock
         if (!block.getValue(FramedCrossStitchBlock.STANDING)) {
             // flat against the block behind it, centred on its own block
             poseStack.translate(0F, 0.5F - h / 2F, -0.5F);
-            piece(vertices, poseStack.last(), w, h, edge, false, light);
+            face(buffers.getBuffer(ClothRenderType.of(texture)), poseStack.last(), w, h, edge.up, light);
+            piece(buffers.getBuffer(RenderType.entityCutout(texture)), poseStack.last(), w, h, edge, false, light);
             poseStack.popPose();
             return;
         }
@@ -69,6 +71,8 @@ public class CrossStitchRenderer implements BlockEntityRenderer<CrossStitchBlock
         poseStack.translate(0F, 0F, reachBack / 2F);
         poseStack.pushPose();
         poseStack.mulPose(new Quaternionf().rotateX(-LEAN));
+        face(buffers.getBuffer(ClothRenderType.of(texture)), poseStack.last(), w, h, edge.up, light);
+        VertexConsumer vertices = buffers.getBuffer(RenderType.entityCutout(texture));
         piece(vertices, poseStack.last(), w, h, edge, true, light);
         poseStack.popPose();
 
@@ -83,18 +87,28 @@ public class CrossStitchRenderer implements BlockEntityRenderer<CrossStitchBlock
     private record Edge(float woodU, float woodV, float frameU, float frameV, boolean round, Vector3f up) {}
 
     /**
-     * The framed piece itself, standing on y = 0 with its back at z = 0 and its face at z = THICKNESS.
+     * The picture side, two triangles. Its normal points straight up whichever way the piece is turned,
+     * so the cloth is lit the same (and at full brightness for the light level) everywhere instead of
+     * going grey on some walls. See {@link ClothRenderType} for why triangles.
+     */
+    private static void face(VertexConsumer vertices, PoseStack.Pose pose, float w, float h, Vector3f up, int light) {
+        float x0 = -w / 2F, x1 = w / 2F, z = THICKNESS;
+        vertex(vertices, pose, x0, 0F, z, 0F, 1F, light, up.x, up.y, up.z, false);
+        vertex(vertices, pose, x1, 0F, z, 1F, 1F, light, up.x, up.y, up.z, false);
+        vertex(vertices, pose, x1, h, z, 1F, 0F, light, up.x, up.y, up.z, false);
+
+        vertex(vertices, pose, x1, h, z, 1F, 0F, light, up.x, up.y, up.z, false);
+        vertex(vertices, pose, x0, h, z, 0F, 0F, light, up.x, up.y, up.z, false);
+        vertex(vertices, pose, x0, 0F, z, 0F, 1F, light, up.x, up.y, up.z, false);
+    }
+
+    /**
+     * The edges of the framed piece, which stands on y = 0 with its back at z = 0 and its face at z = THICKNESS.
      * The back is only drawn when it can be seen (standing).
      */
     private static void piece(VertexConsumer vertices, PoseStack.Pose pose, float w, float h, Edge edge, boolean withBack, int light) {
         float x0 = -w / 2F, x1 = w / 2F, z = THICKNESS;
         float u = edge.woodU, v = edge.woodV;
-        // The face. Its normal points straight up whichever way the piece is turned, so the cloth is lit
-        // the same (and at full brightness for the light level) everywhere instead of going grey.
-        vertex(vertices, pose, x0, 0F, z, 0F, 1F, light, edge.up.x, edge.up.y, edge.up.z, false);
-        vertex(vertices, pose, x1, 0F, z, 1F, 1F, light, edge.up.x, edge.up.y, edge.up.z, false);
-        vertex(vertices, pose, x1, h, z, 1F, 0F, light, edge.up.x, edge.up.y, edge.up.z, false);
-        vertex(vertices, pose, x0, h, z, 0F, 0F, light, edge.up.x, edge.up.y, edge.up.z, false);
         if (!edge.round) {
             // Each edge shows the frame's band along that side of the face: the outside of the frame at
             // the front corner, its inside at the back (half a texel in so nothing from next door shows).
