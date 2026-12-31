@@ -4,7 +4,7 @@ import net.igobyjake.hobbycrossstitch.block.ModBlocks;
 import net.igobyjake.hobbycrossstitch.client.CrossStitchRenderer;
 import net.igobyjake.hobbycrossstitch.client.HoopScreen;
 import net.igobyjake.hobbycrossstitch.client.PieceScreen;
-import net.igobyjake.hobbycrossstitch.item.CrossStitchItem;
+import net.igobyjake.hobbycrossstitch.item.FramedCrossStitchItem;
 import net.igobyjake.hobbycrossstitch.item.HoopItem;
 import net.minecraftforge.client.event.EntityRenderersEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
@@ -15,7 +15,7 @@ final class HobbyCrossStitchClient {
 
     static void init(IEventBus modBus) {
         HoopItem.openScreen = HoopScreen::open;
-        CrossStitchItem.openDisplayScreen = PieceScreen::open;
+        FramedCrossStitchItem.openDisplayScreen = PieceScreen::open;
         modBus.addListener(HobbyCrossStitchClient::registerRenderers);
     }
 

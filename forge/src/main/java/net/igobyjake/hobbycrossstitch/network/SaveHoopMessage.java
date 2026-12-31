@@ -8,7 +8,7 @@ import java.util.Map;
 import java.util.WeakHashMap;
 import java.util.function.Supplier;
 import net.igobyjake.hobbycrossstitch.PieceData;
-import net.igobyjake.hobbycrossstitch.item.CrossStitchItem;
+import net.igobyjake.hobbycrossstitch.item.FramedCrossStitchItem;
 import net.igobyjake.hobbycrossstitch.item.HoopItem;
 import net.igobyjake.hobbycrossstitch.pattern.StitchPattern;
 import net.minecraft.network.FriendlyByteBuf;
@@ -98,7 +98,7 @@ record SaveHoopMessage(boolean mainHand, boolean round, boolean takeOff, int par
         }
         PieceData.setPattern(hoop, null);
         // A cloth nobody stitched on is still just paper. A finished piece starts out the shape of its hoop.
-        ItemStack result = pattern.isBlank() ? new ItemStack(Items.PAPER) : CrossStitchItem.create(pattern);
+        ItemStack result = pattern.isBlank() ? new ItemStack(Items.PAPER) : FramedCrossStitchItem.create(pattern);
         if (!pattern.isBlank()) PieceData.setRound(result, round);
         if (!player.addItem(result)) player.drop(result, false);
     }

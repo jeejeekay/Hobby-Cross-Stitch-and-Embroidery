@@ -2,7 +2,6 @@ package net.igobyjake.hobbycrossstitch.network;
 
 import java.util.function.Supplier;
 import net.igobyjake.hobbycrossstitch.PieceData;
-import net.igobyjake.hobbycrossstitch.item.CrossStitchItem;
 import net.igobyjake.hobbycrossstitch.item.FramedCrossStitchItem;
 import net.igobyjake.hobbycrossstitch.pattern.DisplaySettings;
 import net.minecraft.network.FriendlyByteBuf;
@@ -37,7 +36,7 @@ record SetDisplayMessage(boolean mainHand, DisplaySettings display, boolean roun
     /** Runs on the server. */
     void apply(Player player) {
         ItemStack stack = player.getItemInHand(mainHand ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND);
-        boolean finishedPiece = stack.getItem() instanceof CrossStitchItem || stack.getItem() instanceof FramedCrossStitchItem;
+        boolean finishedPiece = stack.getItem() instanceof FramedCrossStitchItem;
         if (!finishedPiece || !PieceData.hasPattern(stack)) return;
         PieceData.setRound(stack, round);
         PieceData.setDisplay(stack, display);   // the defaults are stored as nothing, so untouched and reset pieces still stack together

@@ -1,7 +1,10 @@
 package net.igobyjake.hobbycrossstitch.item;
 
 import java.util.List;
+import java.util.function.Consumer;
 import net.igobyjake.hobbycrossstitch.PieceData;
+import net.igobyjake.hobbycrossstitch.pattern.StitchPattern;
+import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
@@ -14,8 +17,14 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import org.jetbrains.annotations.Nullable;
 
-/** A framed cross stitch: place it on the side or the top of a block, or use it in the air to change how it is framed. */
+/**
+ * A finished cross stitch, in its frame: place it on the side or the top of a block, or use it in the air to
+ * change how it is framed. With an empty hoop in the other hand it goes back on the hoop instead.
+ */
 public class FramedCrossStitchItem extends BlockItem {
+    /** Set by the client half of the mod: opens the "how should this be framed" screen for the piece in that hand. */
+    public static Consumer<InteractionHand> openDisplayScreen = hand -> {};
+
     public FramedCrossStitchItem(Block block, Item.Properties properties) {
         super(block, properties);
     }
@@ -25,10 +34,25 @@ public class FramedCrossStitchItem extends BlockItem {
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
         if (!PieceData.hasPattern(stack)) return InteractionResultHolder.pass(stack);
+        InteractionHand other = HoopItem.otherHand(hand);
+        ItemStack hoop = player.getItemInHand(other);
+        if (hoop.getItem() instanceof HoopItem && !PieceData.hasPattern(hoop)) {
+            // a new stack for what is left: in creative the game would give the old one its count back
+            ItemStack left = stack.copy();
+            HoopItem.putBackOn(hoop, left);
+            if (level.isClientSide) HoopItem.openScreen.accept(other);
+            return InteractionResultHolder.sidedSuccess(left, level.isClientSide);
+        }
         if (level.isClientSide) {
-            CrossStitchItem.openDisplayScreen.accept(hand);
+            openDisplayScreen.accept(hand);
         }
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
+    }
+
+    public static ItemStack create(StitchPattern pattern) {
+        ItemStack stack = new ItemStack(ModItems.FRAMED_CROSS_STITCH.get());
+        PieceData.setPattern(stack, pattern);
+        return stack;
     }
 
     /** A piece is called what its pattern is called (a name from an anvil still comes first). */
@@ -40,5 +64,6 @@ public class FramedCrossStitchItem extends BlockItem {
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> lines, TooltipFlag flag) {
         PatternTooltip.add(stack, lines::add);
+        if (PieceData.hasPattern(stack)) lines.add(Component.translatable("tooltip.hobbycrossstitch.back_on_hoop").withStyle(ChatFormatting.DARK_GRAY));
     }
 }

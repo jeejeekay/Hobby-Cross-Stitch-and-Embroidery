@@ -65,8 +65,6 @@ def loose():
 os.makedirs(OUT, exist_ok=True)
 pictures = {
     'hoop': square(design=False, border=3),
-    'cross_stitch': loose(),
-    'frame': square(cloth=False),
     'framed_cross_stitch': square(),
 }
 only = sys.argv[1:]

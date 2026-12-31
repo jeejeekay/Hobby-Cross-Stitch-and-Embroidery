@@ -18,10 +18,7 @@ public final class ModItems {
     /** The hoop: square to start with, round or square as chosen on its screen. */
     public static final RegistryObject<HoopItem> HOOP = ITEMS.register("hoop", () -> new HoopItem(new Item.Properties().stacksTo(1)));
 
-    public static final RegistryObject<CrossStitchItem> CROSS_STITCH = ITEMS.register("cross_stitch", () -> new CrossStitchItem(new Item.Properties()));
-    /** A frame: square or round is chosen on the framing screen, not by the frame. */
-    public static final RegistryObject<Item> FRAME = ITEMS.register("frame", () -> new Item(new Item.Properties()));
-
+    /** The finished piece, in its frame from the start (until 2026-12-31 it was a loose piece that had to be crafted with a frame). */
     public static final RegistryObject<FramedCrossStitchItem> FRAMED_CROSS_STITCH = ITEMS.register("framed_cross_stitch",
             () -> new FramedCrossStitchItem(ModBlocks.FRAMED_CROSS_STITCH.get(), new Item.Properties()));
 
@@ -30,7 +27,6 @@ public final class ModItems {
             .icon(() -> new ItemStack(HOOP.get()))
             .displayItems((parameters, output) -> {
                 output.accept(HOOP.get());
-                output.accept(FRAME.get());
             })
             .build());
 
