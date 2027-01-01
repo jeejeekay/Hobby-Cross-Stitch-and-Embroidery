@@ -34,6 +34,9 @@ jobs:
           chmod +x gradlew
           bash ../.github/scripts/gradle-run.sh "${{ matrix.loader }} build" build
 
+      - name: Nothing in the jars that should not be there
+        run: bash ../.github/scripts/no-test-inside.sh build/libs/*.jar
+
       - name: Upload jars
         uses: actions/upload-artifact@v4
         with:
