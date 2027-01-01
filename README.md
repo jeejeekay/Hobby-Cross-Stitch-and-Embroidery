@@ -1,7 +1,9 @@
-# Hobby Cross Stitch and Embroidery (Minecraft 26.3, NeoForge)
+# Hobby Cross Stitch and Embroidery (Minecraft 26.1.2, NeoForge and Fabric)
 
 Make cross stitch and embroidery in Minecraft, then frame it and hang it on a wall.
-Mod id `hobbycrossstitch`. This branch is the NeoForge 26.3 version; the project is in `neoforge/`.
+Mod id `hobbycrossstitch`. This branch is written by `generate.py` from the
+[`source`](https://github.com/jeejeekay/Hobby-Cross-Stitch-and-Embroidery/tree/source) branch, which holds the one copy of the code that every
+Minecraft version is made from. Change things there, not here.
 
 ## How it plays
 
@@ -40,13 +42,16 @@ The work in progress stays on the hoop when you close the screen.
 
 ## Building
 
-GitHub Actions builds every push (repo -> Actions); the jar is attached to each run. On a PC with
-Java 25: `cd neoforge` then `gradlew build`; the jar lands in `neoforge/build/libs`.
+GitHub Actions builds every push (repo -> Actions); the jars are attached to each run. On a PC with
+Java 25: `cd neoforge` or `cd fabric`, then `gradlew build`; the jar lands in that folder's `build/libs`.
+The Fabric jar needs Fabric API beside it.
 
 ## Where things are
 
 | | |
 |---|---|
+| `common/` | Everything both loaders share: the whole mod, apart from the next line |
+| `neoforge/`, `fabric/` | How each loader starts the mod, registers things and sends messages |
 | `pattern/` | The pattern itself, with no game code: thread colours, drawing stitches into pixels, `.oxs` files |
 | `item/`, `block/`, `network/` | Hoops, the cross stitch item, the framed wall block, the "save my hoop" packet |
 | `client/` | The stitching screen, the pattern viewer, and drawing hung pieces |
