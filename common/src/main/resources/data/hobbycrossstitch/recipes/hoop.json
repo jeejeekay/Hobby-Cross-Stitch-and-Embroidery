@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": ["###", "# #", "###"],
+  "key": { "#": { "item": "minecraft:stick" } },
+  "result": { "item": "hobbycrossstitch:hoop" }
+}
