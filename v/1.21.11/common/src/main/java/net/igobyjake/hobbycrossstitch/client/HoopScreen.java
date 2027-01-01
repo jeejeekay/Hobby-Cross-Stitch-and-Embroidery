@@ -550,7 +550,7 @@ public class HoopScreen extends HobbyScreen {
             }
         }
         boolean variegated = FlossPalette.variegatedStops(color.code()) != null;
-        if (changeLengthButton != null) changeLengthButton.visible = variegated && matches.isEmpty() && !referenceBig;
+        if (changeLengthButton != null) Draw.show(changeLengthButton, variegated && matches.isEmpty() && !referenceBig);
 
         // the hoop and cloth are drawn in real screen pixels so every cloth pixel comes out the same size
         Draw.push(graphics, 1F / guiScale);

@@ -4,6 +4,7 @@ import java.nio.file.Path;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -49,7 +50,12 @@ public final class Draw {
 
     /** A tooltip at the mouse, drawn over everything else in this frame. */
     static void tooltip(GuiGraphics graphics, Screen screen, String text, int mouseX, int mouseY) {
-        screen.setTooltipForNextRenderPass(Component.literal(text));
+        // (the version of this that takes the text itself was closed to others until 1.20.5)
+        screen.setTooltipForNextRenderPass(net.minecraft.client.gui.components.Tooltip.splitTooltip(Minecraft.getInstance(), Component.literal(text)));
+    }
+
+    static void show(AbstractWidget widget, boolean visible) {
+        widget.visible = visible;
     }
 
     static boolean shiftDown() {
