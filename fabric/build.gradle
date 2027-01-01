@@ -15,8 +15,8 @@ base {
 sourceSets.main.java.srcDir('../common/src/main/java')
 sourceSets.main.resources.srcDir('../common/src/main/resources')
 
-// The in-game test (gradlew runCheck -Pcheck, used by the build): only ever added for that run, never in a jar that is given out.
-def checking = project.hasProperty('check')
+// The in-game test (gradlew runCheck -PingameTest, used by the build): only ever added for that run, never in a jar that is given out.
+def checking = providers.gradleProperty('ingameTest').isPresent()
 if (checking) {
     sourceSets.main.java.srcDir('../common/src/check/java')
     sourceSets.main.java.srcDir('src/check/java')
