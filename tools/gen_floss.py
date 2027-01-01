@@ -1,4 +1,4 @@
-"""Builds the thread colour lists in neoforge/src/main/resources/assets/hobbycrossstitch/floss/.
+"""Builds the thread colour lists in forge/src/main/resources/assets/hobbycrossstitch/floss/.
 
     python3 tools/gen_floss.py <floss_adrianj.csv>
 
@@ -11,7 +11,7 @@ Screen colours of real thread are approximate.
 """
 import csv, re, sys
 
-OUT = 'neoforge/src/main/resources/assets/hobbycrossstitch/floss/'
+OUT = 'forge/src/main/resources/assets/hobbycrossstitch/floss/'
 fix = {"221":"883E43","910":"187E56","699":"056517","869":"835E39","310":"000000","434":"985E33",
        "309":"BA4A4A","3609":"F4AED5","225":"FFDFD5","210":"C39FC3","3755":"93B4CE","3849":"52B3AE",
        "3848":"419392","890":"174923","3830":"B95544"}
