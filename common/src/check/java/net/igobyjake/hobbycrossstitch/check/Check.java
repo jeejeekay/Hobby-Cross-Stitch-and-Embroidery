@@ -57,7 +57,7 @@ import org.slf4j.Logger;
 
 /**
  * The build's in-game test: opens a flat world in a real client, uses the mod the way a player would and writes
- * down what happened (check.log, and pictures). Only compiled with -Pcheck, never part of a jar that is given out.
+ * down what happened (check.log, and pictures). Only compiled with -PingameTest, never part of a jar that is given out.
  */
 public final class Check {
     private static final Logger LOG = LogUtils.getLogger();
