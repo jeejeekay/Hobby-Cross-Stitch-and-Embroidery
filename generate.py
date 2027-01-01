@@ -119,7 +119,7 @@ def generate(out, v):
     S = lambda *p: os.path.join(HERE, 'src', *p)
     tree(S('common', 'java'), os.path.join(root, 'common/src/main/java'), mc, 'common', shared)
     tree(S('common', 'resources'), os.path.join(root, 'common/src/main/resources'), mc, 'common', shared, resources(mc))
-    tree(S('check', 'java'), os.path.join(root, 'common/src/check/java'), mc, 'common', shared)
+    tree(S('check', 'java'), os.path.join(root, 'common/src/check/java'), mc, 'common', shared)   # the in-game test, compiled with -Pcheck only
     for loader in (main, 'fabric'):
         props = dict(shared, **info[loader], loader=loader)
         tree(S(loader), os.path.join(root, loader, 'src/main'), mc, loader, props,

@@ -1,65 +1,23 @@
-# Hobby Cross Stitch and Embroidery (Minecraft 1.20.1, Forge)
+# Hobby Cross Stitch and Embroidery: the source of every version
 
-Make cross stitch and embroidery in Minecraft, then frame it and hang it on a wall.
-Mod id `hobbycrossstitch`. This branch is the Forge 1.20.1 version; the project is in `forge/`.
-
-## How it plays
-
-1. Craft an **Embroidery Hoop**.
-2. Use it with paper in your inventory. One paper becomes the cloth and the stitching screen opens.
-3. Stitch. The cloth is 256x256 squares and the hoop shows part of it (64x64 to start with). Move the hoop
-   a grid square (10 stitches) at a time with the arrows on its four sides, the arrow keys or the mouse
-   wheel, or click the little map in the corner; the cloth slides over.
-   **Hold Shift** with an arrow to move all the stitches a grid square instead, leaving the hoop where it is.
-   - **-** and **+** beside the top arrow zoom out and in.
-   - scroll all the way up to see the grid numbers along the top of the cloth.
-   - the **Square / Round** button under the hoop changes its shape (a round hoop only stitches inside its circle).
-   - type a thread colour in the colour box: a DMC number (`310`), part of a name (`salmon`), or
-     `#RRGGBB` for the closest thread. Enter takes the first match. Colours you used are kept under it.
-   - **metallic** threads (DMC Light Effects, `E3821`, or type `metallic`) are shinier and twinkle.
-   - **variegated** threads (`4010`, or type `variegated`) change colour as you stitch: each stitch takes the
-     next shade along the thread. The button under the colour box sets how many stitches a colour change takes.
-   - left click or drag stitches, right click unpicks, middle click picks up the colour under the cursor.
-   - **Lines** mode sews embroidery lines from one corner to another (right click removes one).
-   - Undo is Ctrl+Z. **Reset** wipes the cloth (it asks first, and Undo brings it back).
-4. The **pattern viewer** shows a picture or PDF of a pattern next to your work: press *Pattern...* (files in
-   `config/hobbycrossstitch/reference`) or drop a file on the game window. Wheel zooms, drag moves.
-5. **Save** writes the whole cloth to `config/hobbycrossstitch/patterns` as an Open Cross Stitch (`.oxs`)
-   file, the format other cross stitch programs read and write. **Load** (or dropping an `.oxs` file on
-   the window) brings one back.
-6. **Take Off Hoop** gives you the finished **Cross Stitch**, already framed and ready to hang. Craft it with
-   paper to make copies (like copying a map). To stitch on it again, hold it in one hand and an empty hoop
-   in the other and use either: it goes back on the hoop.
-7. Use a finished piece **in the air** to choose its framing: square or round, the stitch size (from 256 to 32 stitches
-   to a block; 128 is normal), how much bare cloth shows around the stitching, and where
-   the frame sits (moved a square at a time).
-8. Put a finished piece on the **side of any block** and it hangs there like a painting, half a pixel thick. Put it
-   on **top of a block** and it stands leaning back on a prop, like a photo frame, turned to face you.
-
-The work in progress stays on the hoop when you close the screen.
-
-## Building
-
-GitHub Actions builds every push (repo -> Actions); the jar is attached to each run. On a PC with
-Java 17: `cd forge` then `gradlew build`; the jar lands in `forge/build/libs`.
-
-## Where things are
+This branch holds the one copy of the mod. `python3 generate.py <folder>` writes it out for each Minecraft version,
+and each of those is what the branch `mc/<version>` holds. Change the mod here, never in an `mc/` branch.
+How the mod plays, credits and licences are in [`projects/root/README.md`](projects/root/README.md), the readme of every version.
 
 | | |
 |---|---|
-| `pattern/` | The pattern itself, with no game code: thread colours, drawing stitches into pixels, `.oxs` files |
-| `item/`, `block/`, `network/` | Hoops, the cross stitch item, the framed wall block, the "save my hoop" packet |
-| `client/` | The stitching screen, the pattern viewer, and drawing hung pieces |
-| `resources/assets/.../floss/*.csv` | The thread colour lists (solid, metallic, variegated); `tools/gen_floss.py` makes them |
-| `tools/gen_item_textures.py` | Draws the placeholder item pictures |
+| `versions.json` | The Minecraft versions, and the loader, library and build tool versions for each |
+| `generate.py` | Writes the versions. Its top lines explain the `//#if MC >= 1.21.5` lines in the sources |
+| `src/common/` | The mod itself. No loader code in here |
+| `src/forge/`, `src/neoforge/`, `src/fabric/` | How each loader starts the mod, registers things and sends messages |
+| `src/check/` | The in-game test. Never part of a jar that is given out |
+| `projects/` | The build files of each loader, and the readme and build workflow every branch gets |
 
-## Credits and licences
+A commit here with `[test]` in its message builds all 28 jars, installs each in a real game and plays through the mod,
+alone and on a dedicated server (`[test 1.21.1 26.4-fabric]` for some of them). The tested jars go to the branch `ci-out/jars`.
 
-- Mod: MIT.
-- Thread colours: the DMC colour table from [sharlagelfand/dmc](https://github.com/sharlagelfand/dmc) (MIT),
-  compiled from [adrianj/CrossStitchCreator](https://github.com/adrianj/CrossStitchCreator). Screen colours
-  of real thread are approximate. DMC is a trademark of its owner; this mod is not affiliated with it.
-- Which solid colours each variegated thread runs through: [thread-bare.com](https://www.thread-bare.com/blog/dmc-color-variations-and-their-corresponding-solid-colors).
-  Color Variations names and the Light Effects (metallic) names and screen colours: [stitchmate.app](https://stitchmate.app/tools/dmc-specialty-floss-color-chart).
-- PDF pages are drawn with [Apache PDFBox](https://pdfbox.apache.org/) (Apache License 2.0), packed inside the jar.
-- Pattern files follow the [Open Cross Stitch format](https://www.ursasoftware.com/OXSFormat/) by Ursa Software.
+| Jar | Minecraft |
+|---|---|
+| Forge | 1.20.1 |
+| NeoForge | 1.20.4, 1.20.6, 1.21.1, 1.21.3, 1.21.4, 1.21.5, 1.21.8, 1.21.10, 1.21.11, 26.1.2, 26.2, 26.3, 26.4 |
+| Fabric (with Fabric API) | 1.20.1, 1.20.3-1.20.4, 1.20.5-1.20.6, 1.21-1.21.1, 1.21.2-1.21.3, 1.21.4, 1.21.5, 1.21.6-1.21.8, 1.21.9-1.21.10, 1.21.11, 26.1-26.1.2, 26.2, 26.3, 26.4 |

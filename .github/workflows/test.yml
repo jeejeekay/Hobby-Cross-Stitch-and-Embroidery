@@ -1,0 +1,46 @@
+# The full test, run when a commit message holds [test] (or [test 1.21.1 26.4-fabric] for some only): makes every
+# version, builds its jars, installs each in a real game and plays through src/check/.../Check.java, first in a new
+# world and then on a dedicated server. The jars that pass go to the branch ci-out/jars.
+name: test
+on:
+  push:
+    branches: ['source']
+permissions: { contents: write }
+jobs:
+  plan:
+    if: contains(github.event.head_commit.message, '[test')
+    runs-on: ubuntu-latest
+    outputs: { m: "${{ steps.m.outputs.m }}" }
+    steps:
+      - uses: actions/checkout@v5
+      - id: m
+        env: { MESSAGE: "${{ github.event.head_commit.message }}" }
+        run: python3 .github/scripts/matrix.py "$(printf '%s' "$MESSAGE" | head -1 | sed -n 's/.*\[test *\([^]]*\)\].*/\1/p')" >> "$GITHUB_OUTPUT"
+  play:
+    needs: plan
+    name: ${{ matrix.v }}-${{ matrix.loader }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.plan.outputs.m) }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: "${{ matrix.java }}" }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: python3 generate.py v ${{ matrix.v }}
+      - working-directory: v/${{ matrix.v }}/${{ matrix.loader }}
+        run: bash "$GITHUB_WORKSPACE/.github/scripts/play.sh"
+      - uses: actions/upload-artifact@v4
+        with: { name: "jar-${{ matrix.v }}-${{ matrix.loader }}", path: "/tmp/real/*.jar" }
+  jars:
+    needs: play
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: jars, merge-multiple: true }
+      - run: |
+          cd jars && rm -f *-sources.jar && echo "$GITHUB_SHA" > commit.txt && ls -la
+          git init -q -b out && git add -A && git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Tested jars"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" out:refs/heads/ci-out/jars
