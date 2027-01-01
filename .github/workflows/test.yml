@@ -38,9 +38,11 @@ jobs:
     needs: play
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
         with: { path: jars, merge-multiple: true }
       - run: |
+          bash .github/scripts/no-test-inside.sh jars/*.jar
           cd jars && rm -f *-sources.jar && echo "$GITHUB_SHA" > commit.txt && ls -la
           git init -q -b out && git add -A && git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Tested jars"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" out:refs/heads/ci-out/jars

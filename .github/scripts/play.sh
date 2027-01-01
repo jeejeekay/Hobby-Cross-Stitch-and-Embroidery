@@ -5,7 +5,8 @@ p() { grep "^$1=" gradle.properties | cut -d= -f2-; }
 fail() { echo "@@BEGIN"; grep -vE "^> Task|^Download|^$" $1 | tail -400; echo "@@END"; exit 1; }
 ./gradlew build --console=plain > build.log 2>&1 || fail build.log
 mkdir -p /tmp/real && cp build/libs/*.jar /tmp/real/; ls -la /tmp/real; unzip -l /tmp/real/$(ls /tmp/real | grep -v -- -sources | head -1) | grep -iE "check|jarjar|META-INF/jars|accesswidener"
-./gradlew build -Pcheck --console=plain > build.log 2>&1 || fail build.log
+bash "$GITHUB_WORKSPACE/.github/scripts/no-test-inside.sh" /tmp/real/*.jar || exit 1
+./gradlew build -PingameTest --console=plain > build.log 2>&1 || fail build.log
 G=$HOME/game; mkdir -p $G/mods; cp build/libs/*.jar $G/mods/; rm -f $G/mods/*-sources.jar $G/mods/*-dev*.jar
 echo "== dedicated server"
 mkdir -p run; echo "eula=true" > run/eula.txt; printf 'online-mode=false\nlevel-type=minecraft\\:flat\nserver-port=25570\nenforce-secure-profile=false\nspawn-protection=0\n' > run/server.properties

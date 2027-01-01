@@ -119,7 +119,7 @@ def generate(out, v):
     S = lambda *p: os.path.join(HERE, 'src', *p)
     tree(S('common', 'java'), os.path.join(root, 'common/src/main/java'), mc, 'common', shared)
     tree(S('common', 'resources'), os.path.join(root, 'common/src/main/resources'), mc, 'common', shared, resources(mc))
-    tree(S('check', 'java'), os.path.join(root, 'common/src/check/java'), mc, 'common', shared)   # the in-game test, compiled with -Pcheck only
+    tree(S('check', 'java'), os.path.join(root, 'common/src/check/java'), mc, 'common', shared)   # the in-game test, compiled with -PingameTest only
     for loader in (main, 'fabric'):
         props = dict(shared, **info[loader], loader=loader)
         tree(S(loader), os.path.join(root, loader, 'src/main'), mc, loader, props,
@@ -131,7 +131,7 @@ def generate(out, v):
     tree(os.path.join(HERE, 'projects', 'root'), root, mc, main, shared)
     for n in ('LICENSE',): shutil.copy(os.path.join(HERE, n), root)
     tree(os.path.join(HERE, 'tools'), os.path.join(root, 'tools'), mc, main, shared)
-    for b in ('.github/scripts/gradle-run.sh',):
+    for b in ('.github/scripts/gradle-run.sh', '.github/scripts/no-test-inside.sh'):
         write(os.path.join(root, b), open(os.path.join(HERE, b), 'rb').read())
 
 
