@@ -1,0 +1,28 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "conditions": [{ "condition": "minecraft:survives_explosion" }],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hobbycrossstitch:framed_cross_stitch",
+          "functions": [
+            {
+              "function": "minecraft:copy_nbt",
+              "source": "block_entity",
+              "ops": [
+                { "source": "pattern", "target": "hobbycrossstitch.pattern", "op": "replace" },
+                { "source": "display", "target": "hobbycrossstitch.display", "op": "replace" },
+                { "source": "round", "target": "hobbycrossstitch.round", "op": "replace" },
+                { "source": "CustomName", "target": "display.Name", "op": "replace" }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "random_sequence": "hobbycrossstitch:blocks/framed_cross_stitch"
+}

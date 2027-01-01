@@ -1,0 +1,10 @@
+{
+  "type": "hobbycrossstitch:transmute",
+  "category": "misc",
+  "group": "cross_stitch_copy",
+  "input": { "item": "hobbycrossstitch:framed_cross_stitch" },
+  "material": { "item": "minecraft:paper" },
+  "max_material": 8,
+  "add_material_count_to_result": true,
+  "result": { "item": "hobbycrossstitch:framed_cross_stitch" }
+}

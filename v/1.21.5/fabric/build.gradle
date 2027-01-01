@@ -1,0 +1,83 @@
+// Loom, the Fabric build plugin. Up to 1.21.11 it also turns Minecraft's scrambled names into readable ones; newer versions come readable.
+plugins {
+    id 'net.fabricmc.fabric-loom-remap' version '1.16-SNAPSHOT'
+}
+
+version = mod_version
+group = mod_group_id
+
+// The jar is named hobbycrossstitch-fabric-mc<Minecraft versions>-<mod version>.jar
+base {
+    archivesName = "${mod_id}-fabric-mc${mc_label}"
+}
+
+// The code and resources both loaders share (Minecraft only, no loader classes) live in ../common.
+sourceSets.main.java.srcDir('../common/src/main/java')
+sourceSets.main.resources.srcDir('../common/src/main/resources')
+
+// The in-game test (gradlew runCheck -Pcheck, used by the build): only ever added for that run, never in a jar that is given out.
+def checking = project.hasProperty('check')
+if (checking) {
+    sourceSets.main.java.srcDir('../common/src/check/java')
+    sourceSets.main.java.srcDir('src/check/java')
+}
+
+repositories {
+    mavenCentral()
+}
+
+loom {
+    mods {
+        "${mod_id}" {
+            sourceSet sourceSets.main
+        }
+    }
+    runs {
+        check {
+            client()
+            runDir 'run/check'
+            programArgs '--width', '1280', '--height', '720'
+            ideConfigGenerated false
+        }
+    }
+}
+
+// The build's in-game test brings its own hidden screen; newer Loom releases would start one more.
+tasks.withType(net.fabricmc.loom.task.AbstractRunTask).configureEach {
+    if (it.hasProperty('useXvfb')) useXvfb = false
+}
+
+// Apache PDFBox (Apache License 2.0) draws PDF pattern pages for the pattern viewer. It is packed inside the
+// mod jar, so players install nothing extra. Each jar is listed by hand, as its own needs are not followed.
+def packed = [
+        "org.apache.pdfbox:pdfbox:${pdfbox_version}",
+        "org.apache.pdfbox:pdfbox-io:${pdfbox_version}",
+        "org.apache.pdfbox:fontbox:${pdfbox_version}",
+]
+
+dependencies {
+    minecraft "com.mojang:minecraft:${minecraft_version}"
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
+    packed.each { library -> include(implementation(library) { transitive = false }) }
+    compileOnly 'commons-logging:commons-logging:1.2'   // comes with Minecraft up to 1.21.10
+}
+
+processResources {
+    var values = ['minecraft_dep', 'java_version', 'mod_id', 'mod_name', 'mod_license', 'mod_version', 'mod_authors', 'mod_description'].collectEntries { [it, project.property(it)] }
+    values.check = checking ? ', "net.igobyjake.hobbycrossstitch.fabric.FabricCheck"' : ''
+    inputs.properties values
+    filesMatching('fabric.mod.json') {
+        expand values
+    }
+}
+
+java {
+    sourceCompatibility = JavaVersion.toVersion(java_version)
+    targetCompatibility = JavaVersion.toVersion(java_version)
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
