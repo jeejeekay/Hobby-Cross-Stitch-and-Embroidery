@@ -1,0 +1,36 @@
+//#if MC >= 26.1
+{
+  "type": "minecraft:crafting_transmute",
+  "category": "misc",
+  "group": "cross_stitch_copy",
+  "input": "hobbycrossstitch:framed_cross_stitch",
+  "material": "minecraft:paper",
+  "material_count": { "min": 1, "max": 8 },
+  "add_material_count_to_result": true,
+  //#if MC >= 26.3
+  "result": {}
+  //#else
+  "result": { "id": "hobbycrossstitch:framed_cross_stitch" }
+  //#endif
+}
+//#else
+{
+  "type": "hobbycrossstitch:transmute",
+  "category": "misc",
+  "group": "cross_stitch_copy",
+  //#if MC >= 1.21.2
+  "input": "hobbycrossstitch:framed_cross_stitch",
+  "material": "minecraft:paper",
+  //#else
+  "input": { "item": "hobbycrossstitch:framed_cross_stitch" },
+  "material": { "item": "minecraft:paper" },
+  //#endif
+  "max_material": 8,
+  "add_material_count_to_result": true,
+  //#if MC >= 1.20.5
+  "result": { "id": "hobbycrossstitch:framed_cross_stitch" }
+  //#else
+  "result": { "item": "hobbycrossstitch:framed_cross_stitch" }
+  //#endif
+}
+//#endif

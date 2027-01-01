@@ -1,0 +1,48 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      //#if MC >= 26.3
+      "condition": { "type": "minecraft:survives_explosion" },
+      //#else
+      "conditions": [{ "condition": "minecraft:survives_explosion" }],
+      //#endif
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hobbycrossstitch:framed_cross_stitch",
+          //#if MC >= 26.3
+          "modifier": {
+            "type": "minecraft:copy_components",
+            "source": "block_entity",
+            "include": ["minecraft:custom_name", "minecraft:item_name", "hobbycrossstitch:pattern", "hobbycrossstitch:display", "hobbycrossstitch:round"]
+          }
+          //#elif MC >= 1.20.5
+          "functions": [
+            {
+              "function": "minecraft:copy_components",
+              "source": "block_entity",
+              "include": ["minecraft:custom_name", "minecraft:item_name", "hobbycrossstitch:pattern", "hobbycrossstitch:display", "hobbycrossstitch:round"]
+            }
+          ]
+          //#else
+          "functions": [
+            {
+              "function": "minecraft:copy_nbt",
+              "source": "block_entity",
+              "ops": [
+                { "source": "pattern", "target": "hobbycrossstitch.pattern", "op": "replace" },
+                { "source": "display", "target": "hobbycrossstitch.display", "op": "replace" },
+                { "source": "round", "target": "hobbycrossstitch.round", "op": "replace" },
+                { "source": "CustomName", "target": "display.Name", "op": "replace" }
+              ]
+            }
+          ]
+          //#endif
+        }
+      ]
+    }
+  ],
+  "random_sequence": "hobbycrossstitch:blocks/framed_cross_stitch"
+}

@@ -1,0 +1,98 @@
+plugins {
+    id 'java-library'
+    id 'idea'
+    id 'net.neoforged.moddev.legacyforge' version '2.0.123'
+}
+
+version = mod_version
+group = mod_group_id
+
+// The jar is named hobbycrossstitch-@@loader@@-mc<Minecraft versions>-<mod version>.jar
+base {
+    archivesName = "${mod_id}-@@loader@@-mc${mc_label}"
+}
+
+// The code and resources both loaders share (Minecraft only, no loader classes) live in ../common.
+sourceSets.main.java.srcDir('../common/src/main/java')
+sourceSets.main.resources.srcDir('../common/src/main/resources')
+
+// The in-game test (gradlew runCheck -Pcheck, used by the build): only ever added for that run, never in a jar that is given out.
+def checking = project.hasProperty('check')
+if (checking) {
+    sourceSets.main.java.srcDir('../common/src/check/java')
+    sourceSets.main.java.srcDir('src/check/java')
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(Integer.parseInt(java_version))
+
+repositories {
+    mavenCentral()
+}
+
+legacyForge {
+    version = "${minecraft_version}-${forge_version}"
+
+    runs {
+        client {
+            client()
+        }
+        server {
+            server()
+            programArgument '--nogui'
+        }
+        gameTestServer {
+            type = 'gameTestServer'
+            programArgument '--nogui'
+        }
+        check {
+            client()
+            gameDirectory = project.file('run/check')
+            programArguments.addAll '--width', '1280', '--height', '720'
+        }
+        configureEach {
+            logLevel = org.slf4j.event.Level.INFO
+        }
+    }
+
+    mods {
+        "${mod_id}" {
+            sourceSet(sourceSets.main)
+        }
+    }
+}
+
+// Apache PDFBox (Apache License 2.0) draws PDF pattern pages for the pattern viewer. It is packed inside the
+// mod jar, so players install nothing extra. Each jar is listed by hand, as its own needs are not followed.
+def packed = [
+        "org.apache.pdfbox:pdfbox:${pdfbox_version}",
+        "org.apache.pdfbox:pdfbox-io:${pdfbox_version}",
+        "org.apache.pdfbox:fontbox:${pdfbox_version}",
+        //#if MC >= 1.21.11
+        "commons-logging:commons-logging:${commons_logging_version}",
+        //#endif
+]
+
+dependencies {
+    packed.each { library ->
+        implementation(library) { transitive = false }
+        jarJar(library) { transitive = false }
+        //#if MC < 1.21.9
+        additionalRuntimeClasspath(library) { transitive = false }
+        //#endif
+    }
+    //#if MC < 1.21.11
+    compileOnly 'commons-logging:commons-logging:1.2'   // comes with Minecraft up to 1.21.10
+    //#endif
+}
+
+tasks.withType(ProcessResources).configureEach {
+    var values = ['minecraft_version_range', 'forge_version_range', 'loader_version_range', 'mod_id', 'mod_name', 'mod_license', 'mod_version', 'mod_authors', 'mod_description'].collectEntries { [it, project.property(it)] }
+    inputs.properties values
+    filesMatching(['META-INF/*.toml']) {
+        expand values
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}

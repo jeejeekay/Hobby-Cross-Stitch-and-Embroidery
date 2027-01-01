@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": ["###", "# #", "###"],
+  //#if MC >= 1.21.2
+  "key": { "#": "minecraft:stick" },
+  //#else
+  "key": { "#": { "item": "minecraft:stick" } },
+  //#endif
+  //#if MC >= 1.20.5
+  "result": { "id": "hobbycrossstitch:hoop" }
+  //#else
+  "result": { "item": "hobbycrossstitch:hoop" }
+  //#endif
+}
