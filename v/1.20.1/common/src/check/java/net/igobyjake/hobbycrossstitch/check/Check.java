@@ -599,6 +599,11 @@ public final class Check {
             }
             case 18 -> {
                 mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, new BlockHitResult(new Vec3(1.5, -60, -0.5), Direction.UP, new BlockPos(1, -61, -1), false));
+                server(mc, () -> {
+                    player(mc).connection.teleport(0.9, -60, 0.9, 195, 42);
+                    player(mc).setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+                    return null;
+                });
                 stage = 19;
                 waited = 12;
             }
