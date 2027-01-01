@@ -197,6 +197,10 @@ public final class Check {
         return BlockEntity.loadStatic(be.getBlockPos(), be.getBlockState(), be.saveWithFullMetadata());
     }
 
+    private static List<ItemStack> drops(ServerLevel level, BlockPos pos, BlockEntity be) {
+        return net.minecraft.world.level.block.Block.getDrops(level.getBlockState(pos), level, pos, be);
+    }
+
     private static ItemStack pick(ServerLevel level, BlockPos pos) {
         return level.getBlockState(pos).getBlock().getCloneItemStack(level, pos, level.getBlockState(pos));
     }
@@ -576,13 +580,13 @@ public final class Check {
                     ok("it is the same after saving and loading", again != null && ItemStack.matches(again.toItem(), was));
                     ItemStack picked = pick(level, pos);
                     ok("pick block gives the same piece", ItemStack.matches(picked, was));
-                    List<ItemStack> drops = net.minecraft.world.level.block.Block.getDrops(level.getBlockState(pos), level, pos, be);
+                    List<ItemStack> drops = drops(level, pos, be);
                     ok("breaking drops the same piece, anvil name included: " + drops, drops.size() == 1 && ItemStack.matches(drops.get(0), was) && was.getHoverName().getString().equals("Named on an anvil"));
                     // a plain one must drop without any leftovers, so that it stacks
                     ItemStack plain = new ItemStack(ModItems.FRAMED_CROSS_STITCH.get());
                     PieceData.setPattern(plain, sent);
                     becomes(be, plain);
-                    ItemStack drop = net.minecraft.world.level.block.Block.getDrops(level.getBlockState(pos), level, pos, be).get(0);
+                    ItemStack drop = drops(level, pos, be).get(0);
                     ok("a plain piece drops exactly as it was, so it stacks: " + drop, ItemStack.matches(drop, plain));
                     level.removeBlock(pos.north(), false);
                     ok("it falls when the wall behind goes", level.getBlockState(pos).isAir());
