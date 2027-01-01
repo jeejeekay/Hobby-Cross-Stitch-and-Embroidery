@@ -1,0 +1,51 @@
+# Lists the method signatures of each Minecraft version the mod is ported to (temporary, for the ports).
+name: api
+on: { push: { branches: ['ci/api'] } }
+permissions: { contents: write }
+jobs:
+  dump:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { v: "1.20.4", n: "20.4.253", j: "17" }
+          - { v: "1.20.6", n: "20.6.144", j: "21" }
+          - { v: "1.21.1", n: "21.1.268", j: "21" }
+          - { v: "1.21.3", n: "21.3.100", j: "21" }
+          - { v: "1.21.4", n: "21.4.161", j: "21" }
+          - { v: "1.21.5", n: "21.5.101", j: "21" }
+          - { v: "1.21.8", n: "21.8.57", j: "21" }
+          - { v: "1.21.10", n: "21.10.64", j: "21" }
+          - { v: "1.21.11", n: "21.11.48", j: "21" }
+          - { v: "26.1.2", n: "26.1.2.125", j: "25" }
+          - { v: "26.2", n: "26.2.0.67", j: "25" }
+          - { v: "26.3", n: "26.3.0.100", j: "25" }
+          - { v: "26.4.1", n: "26.4.1.4-beta", j: "25" }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: "25" }
+      - run: |
+          cd p; chmod +x gradlew; ./gradlew createMinecraftArtifacts -Pnv=${{ matrix.n }} -Pjv=${{ matrix.j }} --console=plain 2>&1 | tail -5
+          mkdir -p /tmp/o
+          jar=$(find build -name "*.jar" | grep -viE "source|resource|extra" | xargs ls -S | head -1); echo $jar
+          unzip -Z1 $jar | grep '\.class$' | grep -E "^(net/minecraft|com/mojang|net/neoforged)/" | grep -vE "datafix|realms|gametest|package-info" | sed 's/\.class$//' | tr / . > names
+          uni=$(find ~/.gradle -name "neoforge-*universal*.jar" | head -1); unzip -Z1 "$uni" | grep '\.class$' | grep -v package-info | sed 's/\.class$//' | tr / . > names2; wc -l names names2
+          xargs -a names -d '\n' -n 300 javap -protected -cp $jar 2>/dev/null > /tmp/o/${{ matrix.v }}.txt
+          xargs -a names2 -d '\n' -n 300 javap -protected -cp $uni:$jar 2>/dev/null > /tmp/o/${{ matrix.v }}-neo.txt
+          curl -s https://piston-meta.mojang.com/mc/game/version_manifest_v2.json > m.json
+          u=$(python3 -c "import json;print([x['url'] for x in json.load(open('m.json'))['versions'] if x['id']=='${{ matrix.v }}'][0])"); curl -s $u | python3 -c "import json,sys;[print(l['name']) for l in json.load(sys.stdin)['libraries']]" | sort -u > /tmp/o/${{ matrix.v }}-libs.txt
+          gzip /tmp/o/*.txt; ls -la /tmp/o
+      - uses: actions/upload-artifact@v4
+        with: { name: "api-${{ matrix.v }}", path: /tmp/o }
+  join:
+    needs: dump
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: /tmp/a, merge-multiple: true }
+      - run: |
+          cd /tmp/a; ls -la; git init -q -b out; git add -A; git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "API listings"
+          git push -q "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" out:refs/heads/ci-out/api
