@@ -60,6 +60,8 @@ import org.slf4j.Logger;
  */
 public final class Check {
     private static final Logger LOG = LogUtils.getLogger();
+    /** Set to host:port to test on a dedicated server that is running already, rather than in a new world. */
+    private static final String SERVER = System.getProperty("check.server");
     private static int phase;
     private static int stage;
     private static int waited = 20;
@@ -84,13 +86,17 @@ public final class Check {
                 if (overlay(mc) || screen() == null) return;
                 log("menu reached, window " + mc.getWindow().getWidth() + "x" + mc.getWindow().getHeight());
                 phase = 1;
-                mc.execute(() -> newWorld(mc));
+                mc.execute(() -> {
+                    if (SERVER != null) connect(mc);
+                    else newWorld(mc);
+                });
             } else if (phase == 1) {
-                if (mc.player == null || mc.level == null || mc.getSingleplayerServer() == null || mc.getSingleplayerServer().getPlayerList().getPlayers().isEmpty()) return;
+                if (mc.player == null || mc.level == null) return;
+                if (SERVER == null && (mc.getSingleplayerServer() == null || mc.getSingleplayerServer().getPlayerList().getPlayers().isEmpty())) return;
                 Draw.open(null);
                 phase = 2;
                 waited = 20;
-            } else if (step(mc)) {
+            } else if (SERVER != null ? remote(mc) : step(mc)) {
                 waited = 20;
                 phase = 3;
                 log("done");
@@ -280,6 +286,96 @@ public final class Check {
         return (PatternDraft) field(s, "draft");
     }
 
+    private static void connect(Minecraft mc) {
+        var data = new net.minecraft.client.multiplayer.ServerData("check", SERVER, net.minecraft.client.multiplayer.ServerData.Type.OTHER);
+        net.minecraft.client.gui.screens.ConnectScreen.startConnecting(screen(), mc, net.minecraft.client.multiplayer.resolver.ServerAddress.parseString(SERVER), data, false
+        );
+    }
+
+    private static void hold(Minecraft mc, int slot) {
+        mc.player.getInventory().selected = slot;
+    }
+
+    private static int slotOfPiece(Minecraft mc) {
+        for (int i = 0; i < 9; i++) if (mc.player.getInventory().getItem(i).is(ModItems.FRAMED_CROSS_STITCH.get())) return i;
+        return -1;
+    }
+
+    /** On a dedicated server, where everything really is packed up and sent: what comes back must be what was sent. */
+    private static boolean remote(Minecraft mc) throws Exception {
+        Screen s = screen();
+        switch (stage) {
+            case 0 -> {
+                for (String command : List.of("gamemode survival", "clear", "fill -4 -60 -3 4 -56 -3 minecraft:birch_planks", "tp @s 0.5 -60 0.5 180 0", "give @s hobbycrossstitch:hoop", "give @s minecraft:paper 3")) mc.player.connection.sendCommand(command);
+                stage = 1;
+                waited = 40;
+            }
+            case 1 -> {
+                ok("server: joined and given a hoop: " + mc.player.getInventory().getItem(0), mc.player.getInventory().getItem(0).is(ModItems.HOOP.get()));
+                hold(mc, 0);
+                mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
+                stage = 2;
+                waited = 20;
+            }
+            case 2 -> {
+                ok("server: the stitching screen opens", s != null && s.getClass().getSimpleName().equals("HoopScreen"));
+                PatternDraft all = new PatternDraft();
+                all.title = "Worst case";
+                Random random = new Random(2);
+                for (int y = 0; y < 256; y++) for (int x = 0; x < 256; x++) all.stitch(x, y, FlossPalette.all().get(random.nextInt(255)));
+                Path file = Path.of("config/hobbycrossstitch/patterns/worst.oxs");
+                Files.createDirectories(file.getParent());
+                OxsFormat.write(all, file);
+                call(s, "loadPattern", new Class<?>[] { Path.class }, file);
+                sent = StitchPattern.fromDraft(draft(s));
+                press(s, "Take Off Hoop", 0);
+                stage = 3;
+                waited = 60;
+            }
+            case 3 -> {
+                int slot = slotOfPiece(mc);
+                ok("server: the biggest cloth there can be (" + sent.packedSize() + " bytes) came back as a finished piece", slot >= 0 && sent.equals(PieceData.pattern(mc.player.getInventory().getItem(slot))));
+                ok("server: the hoop is empty again", !PieceData.hasPattern(mc.player.getInventory().getItem(0)));
+                hold(mc, slot);
+                waited = 10;
+                stage = 4;
+            }
+            case 4 -> {
+                mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
+                press(screen(), "+", 0);
+                press(screen(), ">", 0);
+                press(screen(), "Done", 0);
+                waited = 30;
+                stage = 5;
+            }
+            case 5 -> {
+                DisplaySettings display = PieceData.display(mc.player.getMainHandItem());
+                ok("server: the framing came back: " + display, display.scale() == 1 && display.dx() == 1);
+                mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, new BlockHitResult(new Vec3(0.5, -57.5, -2), Direction.SOUTH, new BlockPos(0, -58, -3), false));
+                waited = 60;
+                stage = 6;
+            }
+            case 6 -> {
+                ok("server: it hangs, with its stitches", mc.level.getBlockEntity(new BlockPos(0, -58, -2)) instanceof CrossStitchBlockEntity be && sent.equals(be.getPattern()) && be.getDisplay().scale() == 1 && mc.player.getMainHandItem().isEmpty());
+                mc.player.connection.sendCommand("tp @s 2000 -60 0");   // far away and back, so that the server has to send it again
+                waited = 60;
+                stage = 7;
+            }
+            case 7 -> {
+                mc.player.connection.sendCommand("tp @s 0.5 -60 1.5 180 -10");
+                waited = 80;
+                stage = 8;
+            }
+            case 8 -> {
+                ok("server: still so after going away and coming back", mc.level.getBlockEntity(new BlockPos(0, -58, -2)) instanceof CrossStitchBlockEntity be && sent.equals(be.getPattern()) && be.getDisplay().scale() == 1);
+                shot(mc, "server_hung");
+                return true;
+            }
+            default -> { }
+        }
+        return false;
+    }
+
     /** One step; true when all is done. */
     private static boolean step(Minecraft mc) throws Exception {
         Screen s = screen();
@@ -393,7 +489,7 @@ public final class Check {
                 stage = 9;
             }
             case 9 -> {
-                ok("reset asks first: " + s.getClass().getSimpleName(), s.getClass().getSimpleName().equals("ConfirmScreen"));
+                ok("reset asks first: " + s.getClass().getSimpleName(), s instanceof net.minecraft.client.gui.screens.ConfirmScreen);
                 press(s, "Yes", 0);
                 stage = 10;
             }
@@ -600,17 +696,21 @@ public final class Check {
             }
             case 18 -> {
                 mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, new BlockHitResult(new Vec3(1.5, -60, -0.5), Direction.UP, new BlockPos(1, -61, -1), false));
+                stage = 19;
+                waited = 12;
+            }
+            case 19 -> {
+                ok("on the floor it stands, facing the player: " + mc.level.getBlockState(new BlockPos(1, -60, -1)), mc.level.getBlockState(new BlockPos(1, -60, -1)).toString().contains("standing=true") && mc.level.getBlockState(new BlockPos(1, -60, -1)).toString().contains("rotation=0"));
                 server(mc, () -> {
                     player(mc).connection.teleport(0.9, -60, 0.9, 195, 42);
                     player(mc).setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
                     return null;
                 });
-                stage = 19;
+                stage = 190;
                 waited = 12;
             }
-            case 19 -> {
+            case 190 -> {
                 shot(mc, "check_8_standing");
-                ok("on the floor it stands, facing the player: " + mc.level.getBlockState(new BlockPos(1, -60, -1)), mc.level.getBlockState(new BlockPos(1, -60, -1)).toString().contains("standing=true") && mc.level.getBlockState(new BlockPos(1, -60, -1)).toString().contains("rotation=0"));
                 server(mc, () -> {
                     oldWorld(player(mc));
                     return null;
