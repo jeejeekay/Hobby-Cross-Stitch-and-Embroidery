@@ -30,8 +30,22 @@ public final class Draw {
         graphics.pose().popMatrix();
     }
 
+    /** Text written upwards, its middle at a place. */
+    static void upwards(GuiGraphicsExtractor graphics, Font font, String text, int x, int y, int color) {
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(x, y);
+        graphics.pose().rotate((float) -Math.PI / 2);
+        text(graphics, font, text, -font.width(text) / 2, -4, color);
+        pop(graphics);
+    }
+
     static void text(GuiGraphicsExtractor graphics, Font font, String text, int x, int y, int color) {
         graphics.text(font, text, x, y, color);
+    }
+
+    /** Text without the game's shadow, for dark letters on something light: there the shadow only smears them. */
+    static void ink(GuiGraphicsExtractor graphics, Font font, String text, int x, int y, int color) {
+        graphics.text(font, text, x, y, color, false);
     }
 
     static void centred(GuiGraphicsExtractor graphics, Font font, String text, int x, int y, int color) {
@@ -40,6 +54,14 @@ public final class Draw {
 
     static void wrapped(GuiGraphicsExtractor graphics, Font font, Component text, int x, int y, int width, int color) {
         graphics.textWithWordWrap(font, text, x, y, width, color);
+    }
+
+    /** {@link #ink}, over as many lines as it takes. */
+    static void wrappedInk(GuiGraphicsExtractor graphics, Font font, Component text, int x, int y, int width, int color) {
+        for (var line : font.split(text, Math.max(10, width))) {
+            graphics.text(font, line, x, y, color, false);
+            y += 10;
+        }
     }
 
     static void outline(GuiGraphicsExtractor graphics, int x, int y, int width, int height, int color) {
@@ -51,7 +73,7 @@ public final class Draw {
 
     /** A tooltip at the mouse, drawn over everything else in this frame. */
     static void tooltip(GuiGraphicsExtractor graphics, Screen screen, String text, int mouseX, int mouseY) {
-        graphics.setTooltipForNextFrame(Minecraft.getInstance().font, Component.literal(text), mouseX, mouseY);
+        graphics.setTooltipForNextFrame(Minecraft.getInstance().font, Minecraft.getInstance().font.split(Component.literal(text), 200), mouseX, mouseY);
     }
 
     static void show(AbstractWidget widget, boolean visible) {
@@ -60,6 +82,10 @@ public final class Draw {
 
     static boolean shiftDown() {
         return Minecraft.getInstance().hasShiftDown();
+    }
+
+    static boolean controlDown() {
+        return Minecraft.getInstance().hasControlDown();
     }
 
     /** Where the mouse is on the screen, exactly: the numbers a screen is handed are rounded. */
