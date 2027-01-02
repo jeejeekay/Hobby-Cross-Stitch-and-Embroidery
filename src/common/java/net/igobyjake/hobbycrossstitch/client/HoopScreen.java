@@ -411,6 +411,23 @@ public class HoopScreen extends HobbyScreen {
         this.rebuildWidgets();
     }
 
+    /** Zooms a step and keeps the stitch under the mouse about where it is (the hoop still only stops on the grid). */
+    void zoomAt(double mouseX, double mouseY, int direction) {
+        double acrossX = (mouseX * guiScale - originPxX) / clothPx, acrossY = (mouseY * guiScale - originPxY) / clothPx;
+        double cellX = viewX + acrossX * view, cellY = viewY + acrossY * view;
+        boolean atNumbers = viewY < 0;
+        int before = view;
+        changeZoom(direction);
+        if (view == before) return;
+        viewX = nearestStop((int) Math.round(cellX - acrossX * view), stopsX);
+        if (!atNumbers) {
+            viewY = nearestStop((int) Math.round(cellY - acrossY * view), stopsY);
+            // the numbered strip is only for when it is asked for
+            if (viewY < 0 && stopsY.length > 1) viewY = stopsY[1];
+        }
+        clothDirty = true;
+    }
+
     void toggleShape() {
         round = !round;
         clothDirty = true;
@@ -967,6 +984,11 @@ public class HoopScreen extends HobbyScreen {
             return true;
         }
         if (overCloth(mouseX, mouseY) && (scrollX != 0 || scrollY != 0)) {
+            // with Ctrl the wheel zooms, like the - and + buttons (not in the middle of a stroke or a line)
+            if (Draw.controlDown()) {
+                if (scrollY != 0 && strokeButton < 0 && lineStartX < 0) zoomAt(mouseX, mouseY, (int) Math.signum(scrollY));
+                return true;
+            }
             // the wheel moves the hoop a grid square up and down the cloth, with Shift (or a sideways wheel) across it
             int direction = (int) -Math.signum(scrollY != 0 ? scrollY : scrollX);
             if (Draw.shiftDown() || scrollY == 0) step(direction, 0);

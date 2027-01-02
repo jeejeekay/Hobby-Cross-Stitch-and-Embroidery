@@ -104,6 +104,14 @@ public final class Draw {
         //#endif
     }
 
+    static boolean controlDown() {
+        //#if MC >= 1.21.9
+        return Minecraft.getInstance().hasControlDown();
+        //#else
+        return Screen.hasControlDown();
+        //#endif
+    }
+
     /** Where the mouse is on the screen, exactly: the numbers a screen is handed are rounded. */
     static double mouseX() {
         Minecraft minecraft = Minecraft.getInstance();

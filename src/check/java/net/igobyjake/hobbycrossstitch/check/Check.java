@@ -597,6 +597,12 @@ public final class Check {
                 int cells = num(s, "view");
                 press(s, "-", 0);
                 ok("zooming out shows more cells: " + cells + " to " + num(s, "view"), num(s, "view") > cells);
+                int out = num(s, "view"), corner = num(s, "viewX");
+                double x = num(s, "originPxX") / (double) num(s, "guiScale") + 1, y = num(s, "originPxY") / (double) num(s, "guiScale") + 1;
+                call(s, "zoomAt", new Class<?>[] { double.class, double.class, int.class }, x, y, 1);
+                ok("Ctrl + wheel zooms in where the mouse is: " + out + " to " + num(s, "view") + " cells, corner " + corner + " to " + num(s, "viewX"), num(s, "view") == cells && Math.abs(num(s, "viewX") - corner) <= 5);
+                call(s, "zoomAt", new Class<?>[] { double.class, double.class, int.class }, x, y, -1);
+                ok("and out again", num(s, "view") == out);
                 press(s, "Square", 0);
                 ok("the hoop turns round", (Boolean) field(s, "round"));
                 for (int i = 0; i < 40; i++) key(s, "up");
