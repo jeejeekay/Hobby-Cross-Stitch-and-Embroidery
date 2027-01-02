@@ -105,7 +105,7 @@
   "gui.hobbycrossstitch.piece.stitches": "%s x %s stitches",
   "gui.hobbycrossstitch.piece.frame.note": "Pull a grip on the frame to show more or less cloth there. Drag the cloth to move it behind the frame.",
   "gui.hobbycrossstitch.piece.longest": "Longest side, in blocks",
-  "gui.hobbycrossstitch.piece.size.tooltip": "The biggest stitches that fit, with cloth let out around them so that the longest side is exactly this long",
+  "gui.hobbycrossstitch.piece.size.tooltip": "The biggest stitches that fit, with cloth let out around them so that the longest side is this long",
   "gui.hobbycrossstitch.piece.stitch_size": "Stitch size",
   "gui.hobbycrossstitch.piece.finer": "finer",
   "gui.hobbycrossstitch.piece.bolder": "bolder",
@@ -113,5 +113,5 @@
   "gui.hobbycrossstitch.piece.blocks": "%s blocks",
   "gui.hobbycrossstitch.piece.size.blocks": "%s x %s blocks",
   "gui.hobbycrossstitch.piece.size": "%s stitches to a block",
-  "gui.hobbycrossstitch.piece.size.note": "A size button picks the biggest stitches that fit and lets out cloth to fill it exactly. The slider only changes the stitches."
+  "gui.hobbycrossstitch.piece.size.note": "A size button picks the biggest stitches that fit and lets out cloth to fill the rest. The slider only changes the stitches."
 }

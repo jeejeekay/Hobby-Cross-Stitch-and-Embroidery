@@ -1,6 +1,8 @@
 package net.igobyjake.hobbycrossstitch.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import net.igobyjake.hobbycrossstitch.HobbyCrossStitch;
 import net.igobyjake.hobbycrossstitch.PieceData;
@@ -32,6 +34,10 @@ public class PieceScreen extends SewingScreen {
     private static final String[] TABS = { "gui.hobbycrossstitch.piece.tab.frame", "gui.hobbycrossstitch.piece.tab.size" };
     /** The sizes with a button: this many quarters of a block. */
     private static final int QUARTERS = 4;
+    /** Half a stitch, in pixels of the picture: a size can be this far off. */
+    private static final int NEAR = StitchRaster.CELL / 2;
+    /** Half the biggest stitch the size buttons let come out uneven, in blocks: this near to a fraction is called that fraction. */
+    private static final double CLOSE = 0.006;
     private static final int MARGIN = 4, GRIP = 12, GRIP_LENGTH = 26;
     private static final int LEFT = InputConstants.MOUSE_BUTTON_LEFT;
     private static final int CELLS = PatternDraft.SIZE;
@@ -157,7 +163,7 @@ public class PieceScreen extends SewingScreen {
     }
 
     /**
-     * The framing that makes the longest side exactly this many quarters of a block: the biggest stitches the trimmed
+     * The framing that makes the longest side this many quarters of a block, to the nearest stitch: the biggest stitches the trimmed
      * piece fits in, with bare cloth let out around it to fill what is left. Null when it has too many stitches for that.
      */
     private @Nullable DisplaySettings sized(int quarters) {
@@ -165,13 +171,13 @@ public class PieceScreen extends SewingScreen {
         for (int step = DisplaySettings.SIZES - 1; step >= 0; step--) {
             DisplaySettings at = trim.withStep(step);
             double target = quarters / 4.0 * StitchRaster.PIXELS_PER_BLOCK / at.scaleFactor();
-            if (target != Math.rint(target) || target > longest(round, new int[] { 0, 0, CELLS, CELLS }) || longest(round, c) > target) continue;
+            if (longest(round, c) > target + NEAR) continue;
             // the same on every side, and for what does not come out even a little more one way or the other
             for (int out = 0; out <= CELLS; out++) {
-                for (int uneven = 0; uneven <= 8; uneven++) {
+                for (int uneven = 0; uneven <= 3; uneven++) {
                     for (int across = uneven; across >= 0; across--) {
                         int[] x = letOut(c[0], c[2], 2 * out + across), y = letOut(c[1], c[3], 2 * out + uneven - across);
-                        if (longest(round, new int[] { x[0], y[0], x[1], y[1] }) == (int) target) {
+                        if (Math.abs(longest(round, new int[] { x[0], y[0], x[1], y[1] }) - target) <= NEAR) {
                             return at.withSides(stitched[0] - x[0], stitched[1] - y[0], x[1] - stitched[2], y[1] - stitched[3]);
                         }
                     }
@@ -305,14 +311,14 @@ public class PieceScreen extends SewingScreen {
         return rest == 0 ? String.valueOf(whole) : (whole > 0 ? whole + " " : "") + rest + "/" + under;
     }
 
-    /** A length in blocks: a fraction when it is exactly one, else with two decimals. */
+    /** A length in blocks: a fraction when it is one (give or take half a stitch), else with two decimals. */
     private String length(int pixels) {
         double blocks = blocks(pixels), sixteenths = blocks * 16;
-        return Math.abs(sixteenths - Math.rint(sixteenths)) < 1e-6 ? fraction((int) Math.rint(sixteenths)) : String.format(Locale.ROOT, "%.2f", blocks);
+        return Math.abs(sixteenths - Math.rint(sixteenths)) < CLOSE * 16 ? fraction((int) Math.rint(sixteenths)) : String.format(Locale.ROOT, "%.2f", blocks);
     }
 
     private String withUnit(int pixels) {
-        return words(blocks(pixels) > 1 ? "blocks" : "block", length(pixels)).getString();
+        return words(blocks(pixels) > 1 + CLOSE ? "blocks" : "block", length(pixels)).getString();
     }
 
     private void refreshPictures() {
@@ -474,10 +480,19 @@ public class PieceScreen extends SewingScreen {
 
     /** A few words of explanation, where there is room for all of them. */
     private void note(SewingBox box, String key, int x, int y, int width) {
-        var lines = this.font.getSplitter().splitLines(words(key).getString(), width, net.minecraft.network.chat.Style.EMPTY);
+        List<String> lines = new ArrayList<>();
+        String line = "";
+        for (String word : words(key).getString().split(" ")) {
+            if (!line.isEmpty() && this.font.width(line + " " + word) > width) {
+                lines.add(line);
+                line = "";
+            }
+            line = line.isEmpty() ? word : line + " " + word;
+        }
+        lines.add(line);
         if (y + lines.size() * 10 > pageY + pageHeight - 4) return;
-        for (var line : lines) {
-            box.text(line.getString(), x, y, SewingBox.FAINT);
+        for (String written : lines) {
+            box.text(written, x, y, SewingBox.FAINT);
             y += 10;
         }
     }
@@ -488,7 +503,7 @@ public class PieceScreen extends SewingScreen {
         int now = longest(round, crop);
         for (int i = 1; i <= QUARTERS; i++) {
             int left = x + (i - 1) * each;
-            boolean active = sized(i) != null, chosen = Math.abs(blocks(now) - i / 4.0) < 1e-6;
+            boolean active = sized(i) != null, chosen = Math.abs(blocks(now) - i / 4.0) < CLOSE;
             SewingBox.Look look = chosen ? SewingBox.Look.CHOSEN : SewingBox.Look.WOODEN;
             box.button(this.font, left, sizesY, each - 5, sizeHeight, look, null, "", active);
             int writing = active || chosen ? look.writing : look.writing & 0xFFFFFF | 0x50000000;

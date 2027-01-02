@@ -930,9 +930,9 @@ public final class Check {
                 press(s, "Fit the stitching", 0);
                 press(s, "Size", 0);
                 press(s, "1", 0);
-                ok("one block is exactly one block: " + display(s) + " " + length(s), length(s) == 1);
+                ok("one block is one block: " + display(s) + " " + length(s), Math.abs(length(s) - 1) < 0.006);
                 press(s, "3/4", 0);
-                ok("three quarters too: " + display(s) + " " + length(s), length(s) == 0.75);
+                ok("three quarters too: " + display(s) + " " + length(s), Math.abs(length(s) - 0.75) < 0.006);
                 stage = 142;
                 waited = 12;
             }
@@ -955,7 +955,7 @@ public final class Check {
                 press(screen(), "Fit the stitching", 0);
                 press(screen(), "Size", 0);
                 press(screen(), "1", 0);
-                ok("a round one is exact as well: " + display(screen()) + " " + length(screen()), length(screen()) == 1);
+                ok("a round one as well: " + display(screen()) + " " + length(screen()), Math.abs(length(screen()) - 1) < 0.006);
                 press(screen(), "Frame", 0);
                 press(screen(), "Fit the stitching", 0);
                 key(screen(), "right");
