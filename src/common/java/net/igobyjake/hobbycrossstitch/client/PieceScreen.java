@@ -461,7 +461,7 @@ public class PieceScreen extends SewingScreen {
             box.field(x + 28, valueY, width - 56, compact ? 16 : 20, 0xFF4A3420);
             int[] bare = { stitched[0] - crop[0], stitched[1] - crop[1], crop[2] - stitched[2], crop[3] - stitched[3] };
             int least = Math.min(Math.min(bare[0], bare[1]), Math.min(bare[2], bare[3])), most = Math.max(Math.max(bare[0], bare[1]), Math.max(bare[2], bare[3]));
-            String value = least == most ? words("margin.same", least).getString() : words("margin.range", least, most).getString();
+            String value = least == most ? words(least == 1 ? "margin.one" : "margin.same", least).getString() : words("margin.uneven").getString();
             box.centred(this.font, this.font.plainSubstrByWidth(value, width - 60), x + width / 2, valueY + (compact ? 4 : 6), SewingBox.CREAM);
             box.text(this.font.plainSubstrByWidth(cells, width), x, infoY, SewingBox.INK);
             note(box, "frame.note", x, infoY + 15, width);
