@@ -47,6 +47,21 @@ public final class Draw {
         //#endif
     }
 
+    /** Text written upwards, its middle at a place. */
+    static void upwards(GuiGraphicsExtractor graphics, Font font, String text, int x, int y, int color) {
+        //#if MC >= 1.21.6
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(x, y);
+        graphics.pose().rotate((float) -Math.PI / 2);
+        //#else
+        graphics.pose().pushPose();
+        graphics.pose().translate(x, y, 0F);
+        graphics.pose().mulPose(com.mojang.math.Axis.ZP.rotationDegrees(-90F));
+        //#endif
+        text(graphics, font, text, -font.width(text) / 2, -4, color);
+        pop(graphics);
+    }
+
     static void text(GuiGraphicsExtractor graphics, Font font, String text, int x, int y, int color) {
         //#if MC >= 26.1
         graphics.text(font, text, x, y, color);

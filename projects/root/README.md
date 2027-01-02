@@ -33,9 +33,10 @@ Minecraft version is made from. Change things there, not here.
 6. **Take Off Hoop** gives you the finished **Cross Stitch**, already framed and ready to hang. Craft it with
    paper to make copies (like copying a map). To stitch on it again, hold it in one hand and an empty hoop
    in the other and use either: it goes back on the hoop.
-7. Use a finished piece **in the air** to choose its framing: square or round, the stitch size (from 256 to 32 stitches
-   to a block; 128 is normal), how much bare cloth shows around the stitching, and where
-   the frame sits (moved a square at a time).
+7. Use a finished piece **in the air** to choose its framing. On the *Frame* page pull the grips on the frame to show more or
+   less cloth on any side, drag the cloth to move it behind the frame, and pick square or round. On the *Size* page
+   pick how long it is on the wall (1/4, 1/2, 3/4 or 1 block) or set the stitch size yourself, from 256 to 32
+   stitches to a block (128 is normal).
 8. Put a finished piece on the **side of any block** and it hangs there like a painting, half a pixel thick. Put it
    on **top of a block** and it stands leaning back on a prop, like a photo frame, turned to face you.
 

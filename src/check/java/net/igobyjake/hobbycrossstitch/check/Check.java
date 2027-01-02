@@ -196,6 +196,35 @@ public final class Check {
         //#endif
     }
 
+    private static DisplaySettings display(Screen s) throws Exception {
+        return (DisplaySettings) field(s, "display");
+    }
+
+    private static String trim(Screen s) throws Exception {
+        DisplaySettings d = display(s);
+        return d.left() + " " + d.top() + " " + d.right() + " " + d.bottom();
+    }
+
+    /** How long the longest side of the framed piece is, in blocks. */
+    private static double length(Screen s) throws Exception {
+        int longest = (Integer) call(s, "longest", new Class<?>[] { boolean.class, int[].class }, field(s, "round"), field(s, "crop"));
+        return longest * (double) display(s).scaleFactor() / 512;
+    }
+
+    /** Takes one of the frame's grips and pulls it right (and a corner down too) by so many screen units. */
+    private static void pull(Screen s, int grip, int by) throws Exception {
+        // (the picture is still sliding to its place: let it be there)
+        for (String[] way : new String[][] { { "middleX", "toMiddleX" }, { "middleY", "toMiddleY" }, { "zoom", "toZoom" } }) {
+            Field f = s.getClass().getDeclaredField(way[0]);
+            f.setAccessible(true);
+            f.setDouble(s, (Double) field(s, way[1]));
+        }
+        int[] f = (int[]) call(s, "frameOnScreen", new Class<?>[0]);
+        double g = num(s, "guiScale");
+        double x = (grip == 4 ? f[0] : f[2]) / g, y = (grip == 4 ? f[1] : (f[1] + f[3]) / 2.0) / g;
+        mouse(s, x, y, x + by, grip == 4 ? y + by : y, InputConstants.MOUSE_BUTTON_LEFT);
+    }
+
     private static void scale(Minecraft mc, int scale) {
         mc.options.guiScale().set(scale);
         //#if MC >= 26.1
@@ -360,7 +389,7 @@ public final class Check {
         CompoundTag block = old.copy();
         block.putString("id", "hobbycrossstitch:cross_stitch");
         var be = (CrossStitchBlockEntity) BlockEntity.loadStatic(new BlockPos(0, -58, -2), ModBlocks.FRAMED_CROSS_STITCH.get().defaultBlockState(), block, level.registryAccess());
-        ok("a piece hung in an older world is read", be != null && sent.equals(be.getPattern()) && be.isRound() && be.getDisplay().equals(new DisplaySettings(2, 3, 1, 0)));
+        ok("a piece hung in an older world is read", be != null && sent.equals(be.getPattern()) && be.isRound() && be.getDisplay().equals(new DisplaySettings(2, 2, 3, 4, 3)));
 
         CompoundTag custom = new CompoundTag();
         custom.put("hobbycrossstitch", old);
@@ -376,7 +405,7 @@ public final class Check {
         ItemStack now = items(p).stream().filter(i -> i.is(ModItems.FRAMED_CROSS_STITCH.get())).findFirst().orElse(ItemStack.EMPTY);
         ItemStack want = FramedCrossStitchItem.create(sent);
         PieceData.setRound(want, true);
-        PieceData.setDisplay(want, new DisplaySettings(2, 3, 1, 0));
+        PieceData.setDisplay(want, new DisplaySettings(2, 2, 3, 4, 3));
         ok("a piece carried over from an older world becomes one of today's: " + now, ItemStack.matches(now, want));
         //#endif
     }
@@ -510,15 +539,16 @@ public final class Check {
             }
             case 4 -> {
                 mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
-                press(screen(), "+", 0);
-                press(screen(), ">", 0);
+                key(screen(), "right");
+                press(screen(), "Size", 0);
+                key(screen(), "right");
                 press(screen(), "Done", 0);
                 waited = 30;
                 stage = 5;
             }
             case 5 -> {
                 DisplaySettings display = PieceData.display(mc.player.getMainHandItem());
-                ok("server: the framing came back: " + display, display.scale() == 1 && display.dx() == 1);
+                ok("server: the framing came back: " + display, display.scale() == 1 && display.left() == 0 && display.right() == 2);
                 mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, new BlockHitResult(new Vec3(0.5, -57.5, -2), Direction.SOUTH, new BlockPos(0, -58, -3), false));
                 waited = 60;
                 stage = 6;
@@ -761,7 +791,7 @@ public final class Check {
                     ServerPlayer p = player(mc);
                     ItemStack piece = items(p).stream().filter(i -> i.is(ModItems.FRAMED_CROSS_STITCH.get())).findFirst().orElse(ItemStack.EMPTY);
                     ItemStack two = piece.copyWithCount(2);
-                    PieceData.setDisplay(two, new DisplaySettings(2, 3, 1, 0));
+                    PieceData.setDisplay(two, new DisplaySettings(2, 2, 3, 4, 3));
                     piece.setCount(0);
                     // a hoop that has cloth already keeps it, whatever is in the other hand
                     ItemStack busy = new ItemStack(ModItems.HOOP.get());
@@ -878,11 +908,62 @@ public final class Check {
             case 14 -> {
                 mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
                 ok("using it in the air opens the framing screen", screen() != null && screen().getClass().getSimpleName().equals("PieceScreen"));
-                press(screen(), "+", 0);
-                press(screen(), "+", 0);
-                press(screen(), ">", 0);
-                stage = 15;
+                stage = 140;
                 waited = 6;
+            }
+            case 140 -> {
+                shot(mc, "check_6_a_round");
+                int wide = num(s, "framedWidth");
+                pull(s, 1, 30);
+                ok("a round frame grows around its middle: " + wide + " to " + trim(s), display(s).left() > 1 && display(s).left() == display(s).right() && display(s).left() == display(s).top());
+                press(s, "Square", 0);
+                press(s, "Fit the stitching", 0);
+                pull(s, 1, 24);
+                ok("pulling one side moves that side only: " + trim(s), display(s).right() > 1 && display(s).left() == 1 && display(s).top() == 1 && display(s).bottom() == 1);
+                pull(s, 4, 20);
+                ok("a corner moves two, over the stitching too: " + trim(s), display(s).left() < 0 && display(s).top() < 0 && display(s).bottom() == 1);
+                stage = 141;
+                waited = 12;
+            }
+            case 141 -> {
+                shot(mc, "check_6_b_trimmed");
+                press(s, "Fit the stitching", 0);
+                press(s, "Size", 0);
+                press(s, "1", 0);
+                ok("one block is exactly one block: " + display(s) + " " + length(s), length(s) == 1);
+                press(s, "3/4", 0);
+                ok("three quarters too: " + display(s) + " " + length(s), length(s) == 0.75);
+                stage = 142;
+                waited = 12;
+            }
+            case 142 -> {
+                shot(mc, "check_6_c_size");
+                scale(mc, 3);
+                stage = 143;
+                waited = 12;
+            }
+            case 143 -> {
+                shot(mc, "check_6_d_small");
+                press(s, "Frame", 0);
+                press(s, "Round", 0);
+                stage = 144;
+                waited = 12;
+            }
+            case 144 -> {
+                shot(mc, "check_6_e_small_frame");
+                scale(mc, 2);
+                press(screen(), "Fit the stitching", 0);
+                press(screen(), "Size", 0);
+                press(screen(), "1", 0);
+                ok("a round one is exact as well: " + display(screen()) + " " + length(screen()), length(screen()) == 1);
+                press(screen(), "Frame", 0);
+                press(screen(), "Fit the stitching", 0);
+                key(screen(), "right");
+                press(screen(), "Size", 0);
+                for (int i = 0; i < 7; i++) key(screen(), "left");
+                for (int i = 0; i < 4; i++) key(screen(), "right");
+                stage = 15;
+                waited = 12;
             }
             case 15 -> {
                 shot(mc, "check_6_framing");
@@ -892,7 +973,7 @@ public final class Check {
             }
             case 16 -> {
                 DisplaySettings display = server(mc, () -> PieceData.display(player(mc).getMainHandItem()));
-                ok("the framing reached the server: " + display, display.scale() == 2 && display.dx() == 1);
+                ok("the framing reached the server: " + display, display.scale() == 2 && display.left() == 0 && display.right() == 2);
                 mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, new BlockHitResult(new Vec3(0.5, -57.5, -2), Direction.SOUTH, new BlockPos(0, -58, -3), false));
                 stage = 17;
                 waited = 12;

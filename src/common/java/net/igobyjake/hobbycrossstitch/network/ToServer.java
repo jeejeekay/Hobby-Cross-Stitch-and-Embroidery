@@ -13,7 +13,7 @@ public interface ToServer extends CustomPacketPayload {
 public interface ToServer {
 //#endif
     /** Goes up when the messages change, so a client and server that don't match say so when joining. */
-    String VERSION = "4";
+    String VERSION = "5";
 
     //#if MC < 1.20.2
     net.minecraft.resources.Identifier id();
