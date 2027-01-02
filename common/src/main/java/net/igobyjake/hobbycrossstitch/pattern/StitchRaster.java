@@ -213,31 +213,44 @@ public final class StitchRaster {
         }
     }
 
+    /** The box around everything stitched, {minX, minY, maxX, maxY} in cells (max exclusive); a small one in the middle when there is nothing. */
+    public static int[] stitched(PatternDraft draft) {
+        int[] b = draft.bounds();
+        if (b != null) return b;
+        int a = (SIZE - MIN_CROP) / 2;
+        return new int[] { a, a, a + MIN_CROP, a + MIN_CROP };
+    }
+
     /**
      * The part of the cloth a framed piece shows, as {minX, minY, maxX, maxY} in cells (max exclusive):
-     * the box around everything stitched, plus the chosen margin of bare cloth, never smaller than
-     * {@value #MIN_CROP} cells, then moved by the chosen number of cells without leaving the cloth.
+     * the box around everything stitched plus the chosen bare cloth on each side, never smaller than
+     * {@value #MIN_CROP} cells and never off the cloth.
      */
     public static int[] crop(PatternDraft draft, DisplaySettings settings) {
-        int[] b = draft.bounds();
-        if (b == null) {
-            int a = (SIZE - MIN_CROP) / 2;
-            b = new int[] { a, a, a + MIN_CROP, a + MIN_CROP };
-        }
-        int minX = Math.max(0, b[0] - settings.margin()), minY = Math.max(0, b[1] - settings.margin());
-        int maxX = Math.min(SIZE, b[2] + settings.margin()), maxY = Math.min(SIZE, b[3] + settings.margin());
+        int[] b = stitched(draft);
+        int[] x = side(b[0] - settings.left(), b[2] + settings.right()), y = side(b[1] - settings.top(), b[3] + settings.bottom());
+        return new int[] { x[0], y[0], x[1], y[1] };
+    }
+
+    private static int[] side(int min, int max) {
         // widen small crops around their middle
-        while (maxX - minX < MIN_CROP) {
-            if (minX > 0) minX--;
-            if (maxX - minX < MIN_CROP && maxX < SIZE) maxX++;
+        if (max - min < MIN_CROP) {
+            min = Math.floorDiv(min + max - MIN_CROP, 2);
+            max = min + MIN_CROP;
         }
-        while (maxY - minY < MIN_CROP) {
-            if (minY > 0) minY--;
-            if (maxY - minY < MIN_CROP && maxY < SIZE) maxY++;
-        }
-        int moveX = Math.max(-minX, Math.min(SIZE - maxX, settings.dx()));
-        int moveY = Math.max(-minY, Math.min(SIZE - maxY, settings.dy()));
-        return new int[] { minX + moveX, minY + moveY, maxX + moveX, maxY + moveY };
+        // no more than the whole cloth, and a small one that hangs over the edge moves back onto it
+        min = Math.max(0, Math.min(SIZE - MIN_CROP, min));
+        max = Math.min(SIZE, Math.max(min + MIN_CROP, max));
+        return new int[] { min, max };
+    }
+
+    /** How many pixels across the picture of a framed piece is, frame included, for a crop this many cells wide and tall. */
+    public static int framedWidth(boolean round, int cellsWide, int cellsHigh) {
+        return (round ? (int) (2 * radius(cellsWide * CELL, cellsHigh * CELL)) : cellsWide * CELL) + 2 * FRAME;
+    }
+
+    private static double radius(int width, int height) {
+        return Math.ceil(Math.sqrt((double) width * width + (double) height * height) / 2.0);
     }
 
     /**
@@ -247,8 +260,11 @@ public final class StitchRaster {
     public static Image drawFramed(PatternDraft draft, boolean round, DisplaySettings settings, int twinkle) {
         int[] cloth = new int[PIXELS * PIXELS];
         draw(draft, cloth, 0, 0, SIZE, false, null, 0, twinkle);
+        return frame(cloth, crop(draft, settings), round);
+    }
 
-        int[] c = crop(draft, settings);
+    /** Frames a part of a cloth that has been drawn already ({@value #PIXELS} pixels each way). */
+    public static Image frame(int[] cloth, int[] c, boolean round) {
         int minX = c[0], minY = c[1], maxX = c[2], maxY = c[3];
         int cw = (maxX - minX) * CELL, ch = (maxY - minY) * CELL;
 
@@ -273,7 +289,7 @@ public final class StitchRaster {
             return new Image(w, h, out, w / 2, 1);
         }
 
-        double radius = Math.ceil(Math.sqrt((double) cw * cw + (double) ch * ch) / 2.0);
+        double radius = radius(cw, ch);
         int size = (int) (2 * radius) + 2 * FRAME;
         int[] out = new int[size * size];
         double mid = size / 2.0;

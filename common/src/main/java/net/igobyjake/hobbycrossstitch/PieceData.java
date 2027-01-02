@@ -87,11 +87,10 @@ public final class PieceData {
     public static DisplaySettings readDisplay(CompoundTag tag) {
         if (!tag.contains(DISPLAY, Tag.TAG_COMPOUND)) return DisplaySettings.DEFAULT;
         CompoundTag data = tag.getCompound(DISPLAY);
-        DisplaySettings def = DisplaySettings.DEFAULT;
-        return new DisplaySettings(
-                data.contains("scale", Tag.TAG_ANY_NUMERIC) ? data.getInt("scale") : def.scale(),
-                data.contains("margin", Tag.TAG_ANY_NUMERIC) ? data.getInt("margin") : def.margin(),
-                data.getInt("dx"), data.getInt("dy"));
+        int[] trim = data.getIntArray("trim");
+        if (trim.length == 4) return new DisplaySettings(data.getInt("scale"), trim[0], trim[1], trim[2], trim[3]);
+        // saved before each side of the frame had its own number
+        return DisplaySettings.of(data.getInt("scale"), data.contains("margin", Tag.TAG_ANY_NUMERIC) ? data.getInt("margin") : 1, data.getInt("dx"), data.getInt("dy"));
     }
 
     public static void writeDisplay(CompoundTag tag, DisplaySettings display) {
@@ -101,9 +100,7 @@ public final class PieceData {
         }
         CompoundTag data = new CompoundTag();
         data.putInt("scale", display.scale());
-        data.putInt("margin", display.margin());
-        data.putInt("dx", display.dx());
-        data.putInt("dy", display.dy());
+        data.putIntArray("trim", new int[] { display.left(), display.top(), display.right(), display.bottom() });
         tag.put(DISPLAY, data);
     }
 
