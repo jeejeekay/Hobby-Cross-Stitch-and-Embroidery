@@ -61,7 +61,7 @@ The Fabric jar needs Fabric API beside it.
 
 ## Credits and licences
 
-- Mod: MIT.
+- Mod: MIT for the code, All Rights Reserved for everything else (textures, models, texts, data and names). See [LICENSE](LICENSE).
 - Thread colours: the DMC colour table from [sharlagelfand/dmc](https://github.com/sharlagelfand/dmc) (MIT),
   compiled from [adrianj/CrossStitchCreator](https://github.com/adrianj/CrossStitchCreator). Screen colours
   of real thread are approximate. DMC is a trademark of its owner; this mod is not affiliated with it.
