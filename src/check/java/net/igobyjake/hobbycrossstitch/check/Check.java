@@ -88,6 +88,7 @@ public final class Check {
     private static int waited = 20;
     private static long lastTick, started = System.currentTimeMillis();
     private static StitchPattern sent;
+    private static int[] before;
     private static PatternDraft noise;
 
     private Check() {}
@@ -594,6 +595,18 @@ public final class Check {
             }
             case 4 -> {
                 shot(mc, "check_1_hoop");
+                before = new int[] { num(s, "viewX"), num(s, "viewY") };
+                for (int i = 0; i < 40; i++) {
+                    key(s, "up");
+                    key(s, "left");
+                }
+                ok("scrolled to the numbers above and beside the cloth: " + num(s, "viewX") + " " + num(s, "viewY"), num(s, "viewX") == -num(s, "sideHeader") && num(s, "viewY") == -10);
+                stage = 41;
+                waited = 12;
+            }
+            case 41 -> {
+                shot(mc, "check_1_numbers");
+                call(s, "moveViewTo", new Class<?>[] { int.class, int.class }, before[0], before[1]);
                 int cells = num(s, "view");
                 press(s, "-", 0);
                 ok("zooming out shows more cells: " + cells + " to " + num(s, "view"), num(s, "view") > cells);
@@ -606,12 +619,14 @@ public final class Check {
                 press(s, "Square", 0);
                 ok("the hoop turns round", (Boolean) field(s, "round"));
                 for (int i = 0; i < 40; i++) key(s, "up");
+                for (int i = 0; i < 40; i++) key(s, "left");
                 ok("scrolled up to the numbers: " + num(s, "viewY"), num(s, "viewY") == -10);
                 stage = 5;
                 waited = 8;
             }
             case 5 -> {
                 shot(mc, "check_2_round_numbers");
+                for (int i = 0; i < 9; i++) key(s, "right");
                 press(s, "Stitch", 0);
                 ok("line mode", (Boolean) field(s, "lineMode"));
                 press(s, "Lines", 0);

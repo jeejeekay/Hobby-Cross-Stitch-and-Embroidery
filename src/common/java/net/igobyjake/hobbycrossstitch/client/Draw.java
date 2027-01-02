@@ -55,6 +55,15 @@ public final class Draw {
         //#endif
     }
 
+    /** Text without the game's shadow, for dark letters on something light: there the shadow only smears them. */
+    static void ink(GuiGraphicsExtractor graphics, Font font, String text, int x, int y, int color) {
+        //#if MC >= 26.1
+        graphics.text(font, text, x, y, color, false);
+        //#else
+        graphics.drawString(font, text, x, y, color, false);
+        //#endif
+    }
+
     static void centred(GuiGraphicsExtractor graphics, Font font, String text, int x, int y, int color) {
         //#if MC >= 26.1
         graphics.centeredText(font, text, x, y, color);

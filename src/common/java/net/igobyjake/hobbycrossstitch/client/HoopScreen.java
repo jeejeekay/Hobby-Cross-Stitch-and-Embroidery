@@ -57,6 +57,7 @@ public class HoopScreen extends HobbyScreen {
     private static final int GRID = 10;
     /** Scrolled all the way up, the hoop shows this many cells above the cloth: the strip with the grid numbers. */
     private static final int HEADER = GRID;
+    private static final String WIDEST = String.valueOf(SIZE - SIZE % GRID);
     /** Zoomed all the way in, the hoop still shows at least this many cells across. */
     private static final int MIN_VIEW = 16;
     /** How far a slide can lag behind, in cells (more than this and it jumps the rest). */
@@ -124,8 +125,10 @@ public class HoopScreen extends HobbyScreen {
 
     /** How many cells across (and down) the hoop shows: 64 before zooming. */
     int view = PatternDraft.VIEW;
-    /** The top left cell of the part of the cloth the hoop shows. viewY goes below 0 to show the numbered strip above the cloth. */
+    /** The top left cell of the part of the cloth the hoop shows. They go below 0 to show the numbered strips above and beside the cloth. */
     int viewX, viewY;
+    /** How many cells the strip beside the cloth is wide: room for three figures at this zoom. */
+    int sideHeader = HEADER;
     /** Where the hoop can sit, across and down (see {@link #stops}). */
     private int[] stopsX = { 0 }, stopsY = { 0 };
     /** The cell the hoop should be centred on when it is first laid out. */
@@ -225,7 +228,7 @@ public class HoopScreen extends HobbyScreen {
     }
 
     private int clampX(int value) {
-        return Math.max(0, Math.min(SIZE - view, value));
+        return Math.max(-sideHeader, Math.min(SIZE - view, value));
     }
 
     private int clampY(int value) {
@@ -280,16 +283,18 @@ public class HoopScreen extends HobbyScreen {
         clothX = originPxX / guiScale;
         clothY = originPxY / guiScale;
         clothSize = (clothPx + guiScale - 1) / guiScale;
-        stopsX = stops(0, SIZE - view);
+        sideHeader = Math.max(HEADER, ((this.font.width(WIDEST) + 6) * guiScale + cellPx - 1) / cellPx);
+        stopsX = stops(-sideHeader, SIZE - view);
         stopsY = stops(-HEADER, SIZE - view);
         // keep the same middle when the zoom changes (or start over the stitching)
-        int middleX = placed ? viewX + oldView / 2 : startX, middleY = placed ? Math.max(0, viewY + oldView / 2) : startY;
+        int middleX = placed ? Math.max(0, viewX + oldView / 2) : startX, middleY = placed ? Math.max(0, viewY + oldView / 2) : startY;
         if (!placed || oldView != view) {
-            boolean atNumbers = placed && viewY < 0;
-            viewX = nearestStop(middleX - view / 2, stopsX);
+            boolean atNumbers = placed && viewY < 0, atSideNumbers = placed && viewX < 0;
+            viewX = atSideNumbers ? -sideHeader : nearestStop(middleX - view / 2, stopsX);
             viewY = atNumbers ? -HEADER : nearestStop(middleY - view / 2, stopsY);
-            // starting out, keep the numbered strip for when it is asked for
-            if (!placed && viewY < 0 && stopsY.length > 1) viewY = stopsY[1];
+            // the numbered strips are only for when they are asked for
+            if (!atSideNumbers && viewX < 0) viewX = stopsX[1];
+            if (!atNumbers && viewY < 0) viewY = stopsY[1];
             viewSlideX = viewSlideY = stitchSlideX = stitchSlideY = 0;
             clothDirty = true;
         }
@@ -415,16 +420,13 @@ public class HoopScreen extends HobbyScreen {
     void zoomAt(double mouseX, double mouseY, int direction) {
         double acrossX = (mouseX * guiScale - originPxX) / clothPx, acrossY = (mouseY * guiScale - originPxY) / clothPx;
         double cellX = viewX + acrossX * view, cellY = viewY + acrossY * view;
-        boolean atNumbers = viewY < 0;
+        boolean atNumbers = viewY < 0, atSideNumbers = viewX < 0;
         int before = view;
         changeZoom(direction);
         if (view == before) return;
-        viewX = nearestStop((int) Math.round(cellX - acrossX * view), stopsX);
-        if (!atNumbers) {
-            viewY = nearestStop((int) Math.round(cellY - acrossY * view), stopsY);
-            // the numbered strip is only for when it is asked for
-            if (viewY < 0 && stopsY.length > 1) viewY = stopsY[1];
-        }
+        // (at a numbered strip it stays there, and away from one it does not go there by itself)
+        if (!atSideNumbers) viewX = Math.max(stopsX[1], nearestStop((int) Math.round(cellX - acrossX * view), stopsX));
+        if (!atNumbers) viewY = Math.max(stopsY[1], nearestStop((int) Math.round(cellY - acrossY * view), stopsY));
         clothDirty = true;
     }
 
@@ -660,26 +662,27 @@ public class HoopScreen extends HobbyScreen {
     /**
      * The heavier lines every ten cells that charts have, so cells are easy to count, counted from the
      * cloth's top left corner. They belong to the cloth (they move with it when the hoop scrolls) and
-     * are one cloth pixel wide, like the weave. The cloth's top edge gets a darker line when the strip
-     * above it shows.
+     * are one cloth pixel wide, like the weave. The cloth's top and left edge get a darker line when the
+     * strip beside them shows.
      */
     private void drawGuides(GuiGraphicsExtractor graphics) {
         // while the hoop slides the lines slide with the cloth (by whole cloth pixels)
         int slideX = (int) Math.round(viewSlideX) * texel, slideY = (int) Math.round(viewSlideY) * texel;
-        int clothTop = Math.max(0, -viewY * cellPx + slideY);
+        int clothTop = Math.max(0, -viewY * cellPx + slideY), clothLeft = Math.max(0, -viewX * cellPx + slideX);
         for (int i = 0; i < SIZE; i += GRID) {
             int offsetX = (i - viewX) * cellPx + slideX, offsetY = (i - viewY) * cellPx + slideY;
-            if (i > 0 && offsetX > 0 && offsetX < clothPx) {
+            if (offsetX >= 0 && offsetX < clothPx && (i > 0 || viewX < 0)) {
                 int reach = reach(offsetX);
                 int px = originPxX + offsetX;
                 int top = Math.max(clothTop, (view / 2 - reach) * cellPx);
                 int bottom = (view / 2 + reach) * cellPx;
-                if (bottom > top) graphics.fill(px, originPxY + top, px + texel, originPxY + bottom, 0x30000000);
+                if (bottom > top) graphics.fill(px, originPxY + top, px + texel, originPxY + bottom, i == 0 ? 0x80000000 : 0x30000000);
             }
             if (offsetY >= 0 && offsetY < clothPx && (i > 0 || viewY < 0)) {
                 int reach = reach(offsetY);
                 int py = originPxY + offsetY;
-                graphics.fill(originPxX + (view / 2 - reach) * cellPx, py, originPxX + (view / 2 + reach) * cellPx, py + texel, i == 0 ? 0x80000000 : 0x30000000);
+                int left = Math.max(clothLeft, (view / 2 - reach) * cellPx), right = (view / 2 + reach) * cellPx;
+                if (right > left) graphics.fill(originPxX + left, py, originPxX + right, py + texel, i == 0 ? 0x80000000 : 0x30000000);
             }
         }
     }
@@ -692,33 +695,52 @@ public class HoopScreen extends HobbyScreen {
     }
 
     /**
-     * Scrolled all the way up, the strip above the cloth shows the number of each grid line: how
-     * many stitches it is from the cloth's left edge, like the numbers along the top of a chart.
-     * When the lines are too close together for every number, only every second (or fifth...) gets one.
+     * Scrolled all the way up, the strip above the cloth shows the number of each grid line: how many
+     * stitches it is from the cloth's left edge, like the numbers along the top of a chart. Scrolled all the
+     * way left, the strip beside the cloth does the same for the rows. When the lines are too close together
+     * for every number, only every second (or fifth...) gets one.
      */
     private void drawNumbers(GuiGraphicsExtractor graphics) {
         int slideX = (int) Math.round(viewSlideX) * texel, slideY = (int) Math.round(viewSlideY) * texel;
-        int stripBottom = -viewY * cellPx + slideY;
-        if (stripBottom <= 0) return;
-        int stripTop = Math.max(0, (-HEADER - viewY) * cellPx + slideY);
+        int clothLeft = -viewX * cellPx + slideX, clothTop = -viewY * cellPx + slideY;
+        if (clothLeft <= 0 && clothTop <= 0) return;
         // the numbers are drawn at the screen's usual size, so undo the pixel scale for them
         Draw.push(graphics, guiScale);
         int gap = Math.max(1, (GRID * cellPx) / guiScale);
-        int every = 1;
-        int widest = this.font.width(String.valueOf(SIZE - SIZE % GRID)) + 4;
-        while (every * gap < widest) every = every < 2 ? 2 : every < 5 ? 5 : every * 2;
-        int textY = (originPxY + (stripTop + stripBottom) / 2) / guiScale - 4;
-        double radius = clothPx / 2.0;
-        for (int i = GRID * every; i < SIZE; i += GRID * every) {
-            int offsetX = (i - viewX) * cellPx + slideX;
-            if (offsetX <= 0 || offsetX >= clothPx) continue;
-            if (round) {
-                double dx = offsetX - radius, dy = (stripTop + stripBottom) / 2.0 - radius;
-                if (dx * dx + dy * dy > (radius - 6 * texel) * (radius - 6 * texel)) continue;
+        if (clothTop > 0) {
+            int middle = clothTop - HEADER * cellPx / 2;
+            for (int i = every(gap, this.font.width(WIDEST) + 4), by = i; i < SIZE; i += by) {
+                int offset = (i - viewX) * cellPx + slideX, half = this.font.width(String.valueOf(i)) * guiScale / 2;
+                if (offset > clothLeft) number(graphics, i, offset - half, middle);
             }
-            Draw.centred(graphics, this.font, String.valueOf(i), (originPxX + offsetX) / guiScale, textY, 0xFF5A4630);
+        }
+        if (clothLeft > 0) {
+            for (int i = every(gap, 10), by = i; i < SIZE; i += by) {
+                int offset = (i - viewY) * cellPx + slideY, width = this.font.width(String.valueOf(i)) * guiScale;
+                if (offset > clothTop) number(graphics, i, clothLeft - 3 * guiScale - width, offset);
+            }
         }
         Draw.pop(graphics);
+    }
+
+    /** How many cells from one number to the next, so that each has this much room. */
+    private static int every(int gap, int room) {
+        int every = 1;
+        while (every * gap < room) every = every < 2 ? 2 : every < 5 ? 5 : every * 2;
+        return GRID * every;
+    }
+
+    /** One grid number, if all of it is inside the hoop. Places are in screen pixels from the cloth's corner: its left side and its middle. */
+    private void number(GuiGraphicsExtractor graphics, int number, int left, int middle) {
+        String text = String.valueOf(number);
+        int right = left + this.font.width(text) * guiScale, top = middle - 4 * guiScale, bottom = middle + 4 * guiScale;
+        if (left < 0 || top < 0 || right > clothPx || bottom > clothPx) return;
+        if (round) {
+            double radius = clothPx / 2.0;
+            double dx = Math.max(Math.abs(left - radius), Math.abs(right - radius)), dy = Math.max(Math.abs(top - radius), Math.abs(bottom - radius));
+            if (dx * dx + dy * dy > (radius - cellPx) * (radius - cellPx)) return;
+        }
+        Draw.ink(graphics, this.font, text, (originPxX + left) / guiScale, (originPxY + top) / guiScale, 0xFF3B2A18);
     }
 
     /** Mouse position here is in screen pixels. */
@@ -758,9 +780,9 @@ public class HoopScreen extends HobbyScreen {
             graphics.fill(mapX + bounds[0] * MAP / SIZE, mapY + bounds[1] * MAP / SIZE,
                     mapX + Math.max(bounds[0] * MAP / SIZE + 1, bounds[2] * MAP / SIZE), mapY + Math.max(bounds[1] * MAP / SIZE + 1, bounds[3] * MAP / SIZE), 0xFFB05060);
         }
-        int x = mapX + viewX * MAP / SIZE, top = mapY + Math.max(0, viewY) * MAP / SIZE;
-        int size = Math.max(2, view * MAP / SIZE), bottom = mapY + Math.min(SIZE, viewY + view) * MAP / SIZE;
-        Draw.outline(graphics, x, top, size, Math.max(2, bottom - top), 0xFF000000);
+        int x = mapX + Math.max(0, viewX) * MAP / SIZE, top = mapY + Math.max(0, viewY) * MAP / SIZE;
+        int right = mapX + Math.min(SIZE, viewX + view) * MAP / SIZE, bottom = mapY + Math.min(SIZE, viewY + view) * MAP / SIZE;
+        Draw.outline(graphics, x, top, Math.max(2, right - x), Math.max(2, bottom - top), 0xFF000000);
     }
 
     private void drawColorPanel(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean variegated) {
@@ -907,8 +929,9 @@ public class HoopScreen extends HobbyScreen {
             double offsetX = mouseX * guiScale - originPxX, offsetY = mouseY * guiScale - originPxY;
             if (lineMode) {
                 if (button == LEFT) {
-                    lineStartX = corner(offsetX) + viewX;
-                    lineStartY = corner(offsetY) + viewY;
+                    // (a line starts and ends on the cloth, not in the numbered strips)
+                    lineStartX = Math.max(0, corner(offsetX) + viewX);
+                    lineStartY = Math.max(0, corner(offsetY) + viewY);
                 } else if (button == RIGHT) {
                     removeLineNear(offsetX / cellPx + viewX, offsetY / cellPx + viewY);
                 }
@@ -971,8 +994,9 @@ public class HoopScreen extends HobbyScreen {
         draggingMap = false;
         if (lineStartX >= 0) {
             int endX = corner(mouseX * guiScale - originPxX) + viewX, endY = corner(mouseY * guiScale - originPxY) + viewY;
-            // a line can't start or end in the numbered strip above the cloth
-            if (endX != lineStartX || endY != lineStartY) addLine(lineStartX, Math.max(0, lineStartY), endX, Math.max(0, endY));
+            endX = Math.max(0, endX);
+            endY = Math.max(0, endY);
+            if (endX != lineStartX || endY != lineStartY) addLine(lineStartX, lineStartY, endX, endY);
             lineStartX = -1;
         }
     }

@@ -14,7 +14,7 @@ Minecraft version is made from. Change things there, not here.
    wheel, or click the little map in the corner; the cloth slides over.
    **Hold Shift** with an arrow to move all the stitches a grid square instead, leaving the hoop where it is.
    - **-** and **+** beside the top arrow zoom out and in, and so does Ctrl + the mouse wheel over the cloth.
-   - scroll all the way up to see the grid numbers along the top of the cloth.
+   - scroll all the way up, or all the way left, to see the grid numbers above and beside the cloth.
    - the **Square / Round** button under the hoop changes its shape (a round hoop only stitches inside its circle).
    - type a thread colour in the colour box: a DMC number (`310`), part of a name (`salmon`), or
      `#RRGGBB` for the closest thread. Enter takes the first match. Colours you used are kept under it.
