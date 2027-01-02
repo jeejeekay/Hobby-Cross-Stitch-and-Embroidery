@@ -196,6 +196,15 @@ public final class Check {
         //#endif
     }
 
+    private static void scale(Minecraft mc, int scale) {
+        mc.options.guiScale().set(scale);
+        //#if MC >= 26.1
+        mc.resizeGui();
+        //#else
+        mc.resizeDisplay();
+        //#endif
+    }
+
     private static void mouse(Screen s, double x0, double y0, double x1, double y1, int button) {
         //#if MC >= 1.21.9
         MouseButtonInfo info = new MouseButtonInfo(button, 0);
@@ -564,6 +573,7 @@ public final class Check {
             case 3 -> {
                 ok("using the hoop opens the stitching screen", s != null && s.getClass().getSimpleName().equals("HoopScreen"));
                 ok("one paper was used", server(mc, () -> player(mc).getInventory().countItem(Items.PAPER)) == 2);
+                press(s, "All Threads", 0);
                 press(s, "Color code", 0);
                 type(s, "666");
                 key(s, "enter");
@@ -576,6 +586,14 @@ public final class Check {
                 s.setFocused(null);
                 press(s, "Undo", 0);
                 ok("undo brings it back", draft(s).stitchCount() == 62);
+                press(s, "Unpick", 0);
+                drag(s, 10, 12, 10, 12, 0);
+                ok("the unpick tool takes one out", draft(s).stitchCount() == 61);
+                press(s, "Undo", 0);
+                press(s, "Pick", 0);
+                call(s, "setColor", new Class<?>[] { net.igobyjake.hobbycrossstitch.pattern.Floss.class }, FlossPalette.BLACK);
+                drag(s, 12, 10, 12, 10, 0);
+                ok("the pick tool takes the color, and goes back to stitching: " + field(s, "color") + " " + field(s, "tool"), field(s, "color").toString().contains("666") && field(s, "tool").toString().equals("STITCH") && draft(s).stitchCount() == 62);
                 int x = num(s, "viewX");
                 press(s, ">", 0);
                 ok("the arrow moves the hoop to the next grid line: " + x + " to " + num(s, "viewX"), num(s, "viewX") > x && num(s, "viewX") % 10 == 0);
@@ -595,6 +613,7 @@ public final class Check {
             }
             case 4 -> {
                 shot(mc, "check_1_hoop");
+                press(s, "Piece", 0);
                 before = new int[] { num(s, "viewX"), num(s, "viewY") };
                 for (int i = 0; i < 40; i++) {
                     key(s, "up");
@@ -616,7 +635,7 @@ public final class Check {
                 ok("Ctrl + wheel zooms in where the mouse is: " + out + " to " + num(s, "view") + " cells, corner " + corner + " to " + num(s, "viewX"), num(s, "view") == cells && Math.abs(num(s, "viewX") - corner) <= 5);
                 call(s, "zoomAt", new Class<?>[] { double.class, double.class, int.class }, x, y, -1);
                 ok("and out again", num(s, "view") == out);
-                press(s, "Square", 0);
+                press(s, "Round", 0);
                 ok("the hoop turns round", (Boolean) field(s, "round"));
                 for (int i = 0; i < 40; i++) key(s, "up");
                 for (int i = 0; i < 40; i++) key(s, "left");
@@ -627,9 +646,12 @@ public final class Check {
             case 5 -> {
                 shot(mc, "check_2_round_numbers");
                 for (int i = 0; i < 9; i++) key(s, "right");
+                press(s, "Line", 0);
+                ok("line mode", field(s, "tool").toString().equals("LINE"));
+                int lines = draft(s).lines.size();
+                drag(s, 20, 20, 30, 25, 0);
+                ok("a line is sewn", draft(s).lines.size() == lines + 1);
                 press(s, "Stitch", 0);
-                ok("line mode", (Boolean) field(s, "lineMode"));
-                press(s, "Lines", 0);
                 // the worst cloth there can be: every one of 65536 cells a random colour
                 noise = new PatternDraft();
                 noise.title = "Worst case";
@@ -643,7 +665,7 @@ public final class Check {
                 sent = StitchPattern.fromDraft(draft(s));
                 log("the worst cloth packs to " + sent.packedSize() + " bytes");
                 ok("saving and loading .oxs keeps every stitch", sent.stitchCount() == 65536 && sent.colorCount() == StitchPattern.fromDraft(noise).colorCount());
-                press(s, "Load", 0);
+                press(s, "Load...", 0);
                 stage = 6;
                 waited = 6;
             }
@@ -664,7 +686,7 @@ public final class Check {
             }
             case 8 -> {
                 ok("the big cloth reached the hoop on the server", sent.equals(server(mc, () -> PieceData.pattern(player(mc).getMainHandItem()))));
-                press(s, "Reset", 0);
+                press(s, "Start Over...", 0);
                 stage = 9;
             }
             case 9 -> {
@@ -687,6 +709,7 @@ public final class Check {
                 Path pdf = Path.of("config/hobbycrossstitch/reference/test.pdf");
                 Files.createDirectories(pdf.getParent());
                 Files.write(pdf, pdf());
+                press(s, "Pattern", 0);
                 Object reference = field(s, "reference");
                 call(reference, "open", new Class<?>[] { Path.class }, pdf);
                 stage = 12;
@@ -696,6 +719,38 @@ public final class Check {
                 Object reference = field(s, "reference");
                 ok("a PDF opens in the pattern viewer, " + field(reference, "imageWidth") + "x" + field(reference, "imageHeight") + ", error " + field(reference, "error"), field(reference, "texture") != null);
                 shot(mc, "check_5_pdf");
+                scale(mc, 3);
+                stage = 121;
+                waited = 8;
+            }
+            case 121 -> {
+                // the smallest window the game really gets: 426 x 240
+                shot(mc, "check_5_small_pattern");
+                press(s, "All Threads", 0);
+                stage = 122;
+                waited = 8;
+            }
+            case 122 -> {
+                shot(mc, "check_5_small_threads");
+                press(s, "Color code", 0);
+                type(s, "blue");
+                stage = 123;
+                waited = 8;
+            }
+            case 123 -> {
+                shot(mc, "check_5_small_search");
+                press(s, "Piece", 0);
+                stage = 124;
+                waited = 8;
+            }
+            case 124 -> {
+                shot(mc, "check_5_small_piece");
+                scale(mc, 2);
+                stage = 125;
+                waited = 8;
+            }
+            case 125 -> {
+                shot(mc, "check_5_piece");
                 press(s, "Take Off Hoop", 0);
                 waited = 8;
                 stage = 130;

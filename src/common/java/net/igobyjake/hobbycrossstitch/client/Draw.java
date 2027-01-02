@@ -80,6 +80,18 @@ public final class Draw {
         //#endif
     }
 
+    /** {@link #ink}, over as many lines as it takes. */
+    static void wrappedInk(GuiGraphicsExtractor graphics, Font font, Component text, int x, int y, int width, int color) {
+        for (var line : font.split(text, Math.max(10, width))) {
+            //#if MC >= 26.1
+            graphics.text(font, line, x, y, color, false);
+            //#else
+            graphics.drawString(font, line, x, y, color, false);
+            //#endif
+            y += 10;
+        }
+    }
+
     static void outline(GuiGraphicsExtractor graphics, int x, int y, int width, int height, int color) {
         graphics.fill(x, y, x + width, y + 1, color);
         graphics.fill(x, y + height - 1, x + width, y + height, color);
@@ -90,7 +102,7 @@ public final class Draw {
     /** A tooltip at the mouse, drawn over everything else in this frame. */
     static void tooltip(GuiGraphicsExtractor graphics, Screen screen, String text, int mouseX, int mouseY) {
         //#if MC >= 1.21.6
-        graphics.setTooltipForNextFrame(Minecraft.getInstance().font, Component.literal(text), mouseX, mouseY);
+        graphics.setTooltipForNextFrame(Minecraft.getInstance().font, Minecraft.getInstance().font.split(Component.literal(text), 200), mouseX, mouseY);
         //#else
         // (the version of this that takes the text itself was closed to others until 1.20.5)
         screen.setTooltipForNextRenderPass(net.minecraft.client.gui.components.Tooltip.splitTooltip(Minecraft.getInstance(), Component.literal(text)));

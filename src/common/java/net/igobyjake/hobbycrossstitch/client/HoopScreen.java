@@ -5,6 +5,7 @@ import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
@@ -20,11 +21,10 @@ import net.igobyjake.hobbycrossstitch.pattern.PatternDraft;
 import net.igobyjake.hobbycrossstitch.pattern.StitchLine;
 import net.igobyjake.hobbycrossstitch.pattern.StitchPattern;
 import net.igobyjake.hobbycrossstitch.pattern.StitchRaster;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -35,20 +35,23 @@ import org.jetbrains.annotations.Nullable;
 /**
  * The stitching screen you get by using a hoop.
  *
- * <p>Left: the hoop, showing a 64x64 part of the 128x128 cloth. The arrows on its four sides, the
- * arrow keys, the mouse wheel and the little map move it over the cloth. Left click (or drag)
- * stitches with the chosen colour, right click unpicks, middle click picks up the colour under the
- * cursor. In line mode you drag from one cell corner to another to sew a line, and right click
- * removes the nearest line.
+ * <p>It looks like a sewing box. On the left the tools (stitch, line, unpick, pick a colour, undo), a little map of
+ * the cloth and the zoom. Next to them the hoop, showing a part of the 256x256 cloth: the arrows on its four
+ * sides, the arrow keys, the mouse wheel and the map move it over the cloth. Whatever the tool, right click
+ * unpicks and middle click picks up the colour under the cursor. Lines are dragged from one cell corner to another.
  *
- * <p>Right: the colour box (type a DMC number, part of a colour name, or #RRGGBB for the closest
- * thread), the colours used recently, and the pattern viewer for a picture or PDF you are working
- * from (wheel to zoom, drag to move).
+ * <p>On the right a page with tabs: the picture or PDF the player works from (wheel to zoom, drag to move), all
+ * the threads there are, and the piece itself (name, hoop shape, saving, moving the stitches, starting over).
+ * Along the bottom, always in reach, the cards with the threads in use.
  *
  * <p>The cloth is drawn in whole screen pixels: every cloth pixel is the same number of screen
  * pixels, so each cell is exactly 4x4 of them and the weave lines up with the stitches.
  */
-public class HoopScreen extends HobbyScreen {
+public class HoopScreen extends SewingScreen {
+    private enum Tool { STITCH, LINE, UNPICK, PICK }
+
+    private static final int PATTERN = 0, THREADS = 1, PIECE = 2;
+
     private static final Identifier CLOTH_TEXTURE = HobbyCrossStitch.id("dynamic/hoop_cloth");
     private static final Identifier RING_TEXTURE = HobbyCrossStitch.id("dynamic/hoop_ring");
 
@@ -71,22 +74,19 @@ public class HoopScreen extends HobbyScreen {
     private static final int LEFT = InputConstants.MOUSE_BUTTON_LEFT;
     private static final int RIGHT = InputConstants.MOUSE_BUTTON_RIGHT;
     private static final int MIDDLE = InputConstants.MOUSE_BUTTON_MIDDLE;
-    private static final int TOP = 26;
-    private static final int MARGIN = 6;
+    private static final int MARGIN = 4;
     /** Thickness of the hoop drawn around the cloth. */
     private static final int HOOP = 6;
-    /** Room kept on each side of the hoop for its scroll arrow. */
-    private static final int ARROW = 12;
-    private static final int MAP = 20;
-    private static final int MATCH_ROWS = 5;
-    private static final int ROW_HEIGHT = 12;
-    private static final int SWATCH = 12;
-    private static final int MAX_RECENT = 16;
+    /** The arrows are part of the hoop: they reach this far out from the cloth, over the hoop's wood. */
+    private static final int ARROW = 15;
+    private static final int ARROW_LENGTH = 30;
+    /** One thread in the "all threads" grid, and one line of what a search finds. */
+    private static final int SHELF = 13;
+    private static final int CARD = 32, CARD_STEP = 35;
+    private static final int MAX_MATCHES = 200;
+    private static final int MAX_RECENT = 32;
     private static final int MAX_UNDO = 40;
-    /** The hoop's wood, from its inner edge outwards. One colour per pixel of thickness. */
-    private static final int[] WOOD = { 0xFF5A3D22, 0xFF8A6238, 0xFFB08A52, 0xFFC29A5E, 0xFF8A6238, 0xFF4A3119 };
-
-    /** Colours used lately, newest first. Kept for the whole play session so every hoop offers them. */
+    /** The threads on the cards along the bottom, newest first. Kept for the whole play session so every hoop offers them. */
     private static final List<Floss> RECENT = new ArrayList<>();
     /** How far along each variegated thread the stitcher is, by thread code. Kept for the play session. */
     static final Map<String, Long> VARIEGATED_USED = new HashMap<>();
@@ -94,6 +94,9 @@ public class HoopScreen extends HobbyScreen {
     private static int changeLengthChoice = 2;
     /** Zoom, in screen pixels per cloth pixel more (+) or fewer (-) than the size that shows 64 cells. Kept for the play session. */
     private static int zoom;
+
+    /** Which page is open, and which kind of thread it shows. Kept for the play session. */
+    private static int tab = PATTERN, threadKind;
 
     private final InteractionHand hand;
     /** Round hoop or square: chosen on this screen and kept on the hoop. */
@@ -111,8 +114,7 @@ public class HoopScreen extends HobbyScreen {
     private final ReferenceView reference = new ReferenceView();
 
     Floss color;
-    boolean lineMode;
-    private boolean referenceBig;
+    private Tool tool = Tool.STITCH;
     private String colorText = "";
     private List<Floss> matches = List.of();
 
@@ -121,7 +123,7 @@ public class HoopScreen extends HobbyScreen {
     private boolean clothDirty = true;
     private boolean animating;
     private int lastTwinkle = StitchRaster.NO_TWINKLE;
-    private int ringSize;
+    private int ringSize, ringLeft, ringTop;
 
     /** How many cells across (and down) the hoop shows: 64 before zooming. */
     int view = PatternDraft.VIEW;
@@ -148,17 +150,28 @@ public class HoopScreen extends HobbyScreen {
     int texel = 1;
     int cellPx, clothPx, originPxX, originPxY;
     int clothX, clothY, clothSize;
-    /** The square the hoop sits in (it is this big at the normal zoom); the arrows go around it. */
+    /** The square there is room for the hoop in. */
     int areaPx, areaX, areaY, areaSize;
-    int mapX, mapY;
-    int panelX, panelWidth, matchY, recentY, recentColumns;
-    int viewerX, viewerY, viewerWidth, viewerHeight;
+    /** Small window: smaller tools without names, smaller cards. */
+    private boolean compact;
+    private int top, barY, railWidth, mapX, mapY, mapSize;
+    private int panelX, panelWidth, pageY, pageHeight, pad;
+    private int viewerX, viewerY, viewerWidth, viewerHeight;
+    private int cardsX, cardsShown, cardHeight, firstCard;
+    private int shelfY, shelfColumns, shelfRows, shelfScroll;
+    private int pieceLabelY, infoY;
+    /** The threads of the chosen kind in the order the grid shows them, column by column: each column a hue from light to dark. */
+    private List<Floss> shelf = List.of();
+    private String info = "";
     private @Nullable EditBox titleBox;
     private @Nullable EditBox colorBox;
-    private @Nullable Button changeLengthButton;
+    private @Nullable Tile changeLength, previousPage, nextPage;
+    private String shownTitle = "", shownPage = "", shownFile = "";
 
     // what the mouse is in the middle of doing
     private int strokeButton = -1;
+    /** The stroke in progress takes stitches out. */
+    private boolean unpicking;
     private int lastCellX, lastCellY;
     private @Nullable UndoStep beforeStroke;
     private int lineStartX = -1, lineStartY = -1;
@@ -174,7 +187,7 @@ public class HoopScreen extends HobbyScreen {
     private long statusUntil;
 
     public HoopScreen(InteractionHand hand, boolean round, StitchPattern pattern) {
-        super(Component.translatable("gui.hobbycrossstitch.hoop.title"));
+        super(Component.translatable("gui.hobbycrossstitch.hoop.title"), "hoop_box");
         this.hand = hand;
         this.round = round;
         this.draft = pattern.toDraft();
@@ -259,25 +272,32 @@ public class HoopScreen extends HobbyScreen {
     protected void init() {
         keepAlive = false;
         released = false;
+        super.init();
         guiScale = Math.max(1, (int) Math.round((double) this.minecraft.getWindow().getGuiScale()));
-        int bottom = this.height - MARGIN;
-        int around = 2 * (HOOP + ARROW);
-        int roomHigh = bottom - TOP - around;
-        int roomWide = this.width / 2 - around - MARGIN;
-        // the hoop's square: the size that shows 64 cells with every cloth pixel a whole number of screen pixels
-        int baseTexel = Math.max(1, Math.min(roomHigh, roomWide) * guiScale / (PatternDraft.VIEW * StitchRaster.CELL));
-        areaPx = PatternDraft.VIEW * StitchRaster.CELL * baseTexel;
+        compact = this.height < 330 || this.width < 560;
+        top = compact ? 22 : 24;
+        barY = this.height - (compact ? 30 : 46);
+        railWidth = compact ? 28 : 42;
+        int railRight = MARGIN + railWidth;
+        int panelLeast = Math.max(120, this.width * 44 / 100);
+        // the hoop's square: as big as there is room for, with every cloth pixel a whole number of screen pixels
+        int roomHigh = barY - top - 2 * ARROW - 2, roomWide = this.width - railRight - MARGIN - 2 * ARROW - 2 - panelLeast - 2 * MARGIN;
+        areaSize = Math.max(32, Math.min(roomHigh, roomWide));
+        areaPx = areaSize * guiScale;
+        int baseTexel = Math.max(1, (int) Math.round((double) areaPx / (PatternDraft.VIEW * StitchRaster.CELL)));
         // zooming changes the size of a cloth pixel by one screen pixel a step, so the hoop shows more or fewer cells
         int maxTexel = Math.max(1, areaPx / (MIN_VIEW * StitchRaster.CELL));
         texel = Math.max(1, Math.min(maxTexel, baseTexel + zoom));
         zoom = texel - baseTexel;
         cellPx = StitchRaster.CELL * texel;
         int oldView = view;
-        view = Math.min(SIZE, areaPx / cellPx);
+        // (an even number of cells, so that the middle of the hoop is on a corner of one)
+        view = Math.max(2, Math.min(SIZE, areaPx / cellPx) / 2 * 2);
         clothPx = view * cellPx;
-        areaSize = (areaPx + guiScale - 1) / guiScale;
-        areaX = MARGIN + ARROW + HOOP;
-        areaY = TOP + ARROW + HOOP + Math.max(0, (roomHigh - areaSize) / 2);
+        panelWidth = Math.max(panelLeast, this.width - railRight - MARGIN - 2 * ARROW - 2 - areaSize - 3 * MARGIN);
+        panelX = this.width - MARGIN - panelWidth;
+        areaX = railRight + (panelX - railRight - areaSize) / 2;
+        areaY = top + (barY - top - areaSize) / 2;
         originPxX = areaX * guiScale + (areaPx - clothPx) / 2;
         originPxY = areaY * guiScale + (areaPx - clothPx) / 2;
         clothX = originPxX / guiScale;
@@ -299,115 +319,319 @@ public class HoopScreen extends HobbyScreen {
             clothDirty = true;
         }
         placed = true;
-        panelX = areaX + areaSize + HOOP + ARROW + 6;
-        panelWidth = Math.max(60, this.width - panelX - MARGIN);
-
-        // top row: name and the buttons that act on the whole piece
-        int x = MARGIN;
-        titleBox = new EditBox(this.font, x, 3, 104, 20, Component.translatable("gui.hobbycrossstitch.hoop.name"));
-        titleBox.setMaxLength(PatternDraft.MAX_TITLE_LENGTH);
-        titleBox.setValue(draft.title);
-        titleBox.setHint(Component.translatable("gui.hobbycrossstitch.hoop.name"));
-        titleBox.setResponder(text -> draft.title = text);
-        this.addRenderableWidget(titleBox);
-        x += 108;
-        x = topButton(x, 40, "save", () -> saveFile());
-        x = topButton(x, 40, "load", () -> openPicker(Component.translatable("gui.hobbycrossstitch.files.patterns"), ModFolders.patterns(), List.of(OxsFormat.EXTENSION), this::loadPattern));
-        x = topButton(x, 40, "undo", this::undo);
-        x = topButton(x, 40, "reset", this::askReset);
-        x = topButton(x, 74, "take_off", this::takeOff);
-        x = topButton(x, 40, "done", this::onClose);
-        mapX = Math.min(x + 2, this.width - MAP - 2);
-        mapY = 3;
-
-        // an arrow on each side of the hoop: moves the hoop a grid square, or with Shift moves the stitches
-        int midX = areaX + areaSize / 2, midY = areaY + areaSize / 2;
-        scrollButton("<", areaX - HOOP - ARROW, midY - 10, ARROW - 2, 20, -1, 0);
-        scrollButton(">", areaX + areaSize + HOOP + 2, midY - 10, ARROW - 2, 20, 1, 0);
-        scrollButton("^", midX - 10, areaY - HOOP - ARROW, 20, ARROW - 2, 0, -1);
-        scrollButton("v", midX - 10, areaY + areaSize + HOOP + 2, 20, ARROW - 2, 0, 1);
-        // zoom out and in, either side of the top arrow
-        smallButton("-", midX - 24, areaY - HOOP - ARROW, 12, "zoom_out", () -> changeZoom(-1)).active = texel > 1;
-        smallButton("+", midX + 12, areaY - HOOP - ARROW, 12, "zoom_in", () -> changeZoom(1)).active = view > MIN_VIEW && texel < maxTexel;
-        // round or square hoop, under the bottom left of the hoop
-        smallButton(Component.translatable(round ? "gui.hobbycrossstitch.hoop.shape.round" : "gui.hobbycrossstitch.hoop.shape.square").getString(),
-                areaX - HOOP, areaY + areaSize + HOOP + 2, 48, "shape", this::toggleShape);
-
-        // colour box
-        int boxWidth = Math.min(84, panelWidth - 22);
-        colorBox = new EditBox(this.font, panelX, TOP, boxWidth, 18, Component.translatable("gui.hobbycrossstitch.hoop.color"));
-        colorBox.setMaxLength(32);
-        colorBox.setValue(colorText);
-        colorBox.setHint(Component.translatable("gui.hobbycrossstitch.hoop.color"));
-        colorBox.setResponder(text -> {
-            colorText = text;
-            matches = FlossPalette.search(text, MATCH_ROWS);
-        });
-        this.addRenderableWidget(colorBox);
-        matches = FlossPalette.search(colorText, MATCH_ROWS);
-
-        matchY = TOP + 22;
-        recentColumns = Math.max(1, Math.min(MAX_RECENT, panelWidth / SWATCH));
-        int recentRows = (MAX_RECENT + recentColumns - 1) / recentColumns;
-        recentY = matchY + MATCH_ROWS * ROW_HEIGHT + 12;
-        int buttonsY = referenceBig ? bottom - 20 : recentY + recentRows * SWATCH + 4;
-        viewerX = panelX;
-        viewerWidth = panelWidth;
-        viewerY = referenceBig ? matchY : buttonsY + 24;
-        viewerHeight = Math.max(0, (referenceBig ? buttonsY - 4 : bottom) - viewerY);
-
-        // only shown while a variegated thread is chosen: how long it takes to change colour
-        changeLengthButton = this.addRenderableWidget(Button.builder(changeLengthLabel(), button -> {
-            changeLengthChoice = (changeLengthChoice + 1) % FlossPalette.CHANGE_LENGTHS.length;
-            if (changeLengthButton != null) changeLengthButton.setMessage(changeLengthLabel());
-        }).bounds(panelX, matchY + 2, Math.min(panelWidth, 170), 20)
-                .tooltip(Tooltip.create(Component.translatable("gui.hobbycrossstitch.hoop.change_length.tooltip"))).build());
-
-        // tool row
-        int bx = panelX;
-        bx = toolButton(bx, buttonsY, 52, Component.translatable(lineMode ? "gui.hobbycrossstitch.hoop.mode.lines" : "gui.hobbycrossstitch.hoop.mode.stitch"), "mode", () -> {
-            lineMode = !lineMode;
-            this.rebuildWidgets();
-        });
-        bx = toolButton(bx, buttonsY, 58, Component.translatable("gui.hobbycrossstitch.hoop.reference"), "reference",
-                () -> openPicker(Component.translatable("gui.hobbycrossstitch.files.reference"), ModFolders.reference(), ReferenceLoader.EXTENSIONS, reference::open));
-        bx = toolButton(bx, buttonsY, 16, Component.literal("<"), "previous_page", () -> reference.turnPage(-1));
-        bx = toolButton(bx, buttonsY, 16, Component.literal(">"), "next_page", () -> reference.turnPage(1));
-        bx = toolButton(bx, buttonsY, 24, Component.translatable("gui.hobbycrossstitch.hoop.fit"), "fit", reference::fit);
-        toolButton(bx, buttonsY, 16, Component.literal(referenceBig ? "-" : "+"), "bigger", () -> {
-            referenceBig = !referenceBig;
-            reference.fit();
-            this.rebuildWidgets();
-        });
+        initTools(maxTexel);
+        initThreadCards();
+        pageY = top + 24;
+        pageHeight = Math.max(20, barY - MARGIN - pageY);
+        pad = compact ? 6 : 9;
+        titleBox = null;
+        colorBox = null;
+        previousPage = nextPage = null;
+        viewerWidth = viewerHeight = 0;
+        int each = panelWidth / TABS.length;
+        for (int i = 0; i < TABS.length; i++) {
+            int page = i;
+            tile(Component.translatable(TABS[i]), null, panelX + i * each, pageY - 20, i < TABS.length - 1 ? each - 2 : panelWidth - i * each, 20, null, () -> openTab(page)).unpainted();
+        }
+        if (tab == PATTERN) initPatternPage();
+        else if (tab == THREADS) initThreadsPage();
+        else initPiecePage();
 
         ensureTextures();
     }
 
+    private static final String[] TABS = { "gui.hobbycrossstitch.hoop.tab.pattern", "gui.hobbycrossstitch.hoop.tab.threads", "gui.hobbycrossstitch.hoop.tab.piece" };
+
+    private static Component words(String key, Object... values) {
+        return Component.translatable("gui.hobbycrossstitch.hoop." + key, values);
+    }
+
+    private static String tip(String key) {
+        return "gui.hobbycrossstitch.hoop." + key + ".tooltip";
+    }
+
+    private void openTab(int page) {
+        tab = page;
+        this.rebuildWidgets();
+    }
+
+    /** The bar along the top, the tools on the left, and the arrows on the hoop. */
+    private void initTools(int maxTexel) {
+        int buttonHeight = compact ? 18 : 20, takeOff = Math.max(compact ? 84 : 102, this.font.width(words("take_off")) + 12);
+        tile(words("done"), null, this.width - MARGIN - takeOff - 60, 2, 56, buttonHeight, tip("done"), this::onClose);
+        tile(words("take_off"), null, this.width - MARGIN - takeOff, 2, takeOff, buttonHeight, tip("take_off"), this::takeOff).look(SewingBox.Look.GREEN);
+
+        // an arrow on each side of the hoop: moves the hoop a grid square, or with Shift moves the stitches
+        int left = originPxX / guiScale, up = originPxY / guiScale, size = clothPx / guiScale, middle = (size - ARROW_LENGTH) / 2;
+        arrow("<", left - ARROW, up + middle, ARROW, ARROW_LENGTH, -1, 0);
+        arrow(">", left + size, up + middle, ARROW, ARROW_LENGTH, 1, 0);
+        arrow("^", left + middle, up - ARROW, ARROW_LENGTH, ARROW, 0, -1);
+        arrow("v", left + middle, up + size, ARROW_LENGTH, ARROW, 0, 1);
+
+        int width = compact ? 20 : 28, height = compact ? 20 : 22, step = compact ? 22 : 36;
+        int x = MARGIN + (railWidth - width) / 2, y = top + MARGIN + 4;
+        for (Tool each : Tool.values()) {
+            String name = each.name().toLowerCase(Locale.ROOT);
+            Tile tile = tile(words("tool." + name), name.equals("stitch") ? "needle" : name, x, y, width, height, tip("tool." + name), () -> tool = each).chosenWhen(() -> tool == each);
+            if (!compact) tile.under(words("tool." + name).getString());
+            y += step;
+        }
+        Tile undoing = tile(words("undo"), "undo", x, y, width, height, tip("undo"), this::undo);
+        if (!compact) undoing.under(words("undo").getString());
+        y += step;
+        mapSize = compact ? 24 : 30;
+        mapX = MARGIN + (railWidth - mapSize) / 2;
+        mapY = y + 9;
+        int small = compact ? 13 : 18, zoomY = mapY + mapSize + 4;
+        tile(Component.literal("-"), "minus", MARGIN + railWidth / 2 - small - 1, zoomY, small, compact ? 14 : 16, tip("zoom_out"), () -> changeZoom(-1)).active(texel > 1 && view < SIZE);
+        tile(Component.literal("+"), "plus", MARGIN + railWidth / 2 + 1, zoomY, small, compact ? 14 : 16, tip("zoom_in"), () -> changeZoom(1)).active(view > MIN_VIEW && texel < maxTexel);
+    }
+
+    private void arrow(String label, int x, int y, int width, int height, int dx, int dy) {
+        tile(Component.literal(label), null, x, y, width, height, tip("scroll"), () -> {
+            if (Draw.shiftDown()) moveStitches(dx, dy);
+            else step(dx, dy);
+        }).unpainted();
+    }
+
+    /** The bar along the bottom: the thread in use, and a card for each of the others lately in use. */
+    private void initThreadCards() {
+        cardHeight = compact ? 24 : 37;
+        cardsX = compact ? 112 : 142;
+        cardsShown = Math.max(1, (this.width - MARGIN - 4 - cardsX) / CARD_STEP);
+        firstCard = Math.max(0, Math.min(firstCard, RECENT.size() - cardsShown));
+        // only shown while a variegated thread is chosen: how long it takes to change colour
+        changeLength = tile(changeLengthLabel(), null, compact ? 34 : 50, compact ? barY + 15 : barY + 23, compact ? 72 : 84, compact ? 13 : 16, tip("change_length"), () -> {
+            changeLengthChoice = (changeLengthChoice + 1) % FlossPalette.CHANGE_LENGTHS.length;
+            if (changeLength != null) changeLength.button.setMessage(changeLengthLabel());
+        });
+    }
+
+    private void initPatternPage() {
+        int x = panelX + pad, width = panelWidth - 2 * pad, y = pageY + (compact ? 5 : 7), right = x + width;
+        boolean narrow = width < 180;
+        int open = narrow ? 46 : 62, fit = narrow ? 28 : 40, turn = narrow ? 14 : 18;
+        tile(words("reference"), null, x, y, open, 18, tip("reference"),
+                () -> openPicker(Component.translatable("gui.hobbycrossstitch.files.reference"), ModFolders.reference(), ReferenceLoader.EXTENSIONS, reference::open));
+        tile(words("fit"), null, right - fit, y, fit, 18, tip("fit"), reference::fit);
+        nextPage = tile(words("next_page"), "right", right - fit - 6 - turn, y, turn, 18, null, () -> reference.turnPage(1));
+        previousPage = tile(words("previous_page"), "left", right - fit - 6 - 2 * turn - (narrow ? 2 : 42), y, turn, 18, null, () -> reference.turnPage(-1));
+        viewerX = x;
+        viewerY = y + 24;
+        viewerWidth = width;
+        viewerHeight = Math.max(0, pageY + pageHeight - pad + 1 - viewerY);
+    }
+
+    private void initThreadsPage() {
+        int x = panelX + pad, width = panelWidth - 2 * pad, y = pageY + (compact ? 5 : 9), height = compact ? 16 : 20;
+        colorBox = new EditBox(this.font, x + 5, y + (height - 8) / 2, width - 10, 10, words("color"));
+        colorBox.setBordered(false);
+        colorBox.setMaxLength(32);
+        colorBox.setTextColor(SewingBox.CREAM);
+        colorBox.setValue(colorText);
+        colorBox.setHint(words("color.find").copy().withStyle(ChatFormatting.GRAY));
+        colorBox.setResponder(text -> {
+            colorText = text;
+            matches = FlossPalette.search(text, MAX_MATCHES);
+            shelfScroll = 0;
+            stale = true;
+        });
+        this.addRenderableWidget(colorBox);
+        matches = FlossPalette.search(colorText, MAX_MATCHES);
+        y += height + 5;
+        String[] kinds = { "solid", "variegated", "metallic" };
+        for (int i = 0; i < kinds.length; i++) {
+            int kind = i, each = (width + 4) / kinds.length;
+            tile(words("kind." + kinds[i]), null, x + i * each, y, each - 4, compact ? 14 : 18, null, () -> {
+                threadKind = kind;
+                shelfScroll = 0;
+                if (colorBox != null) colorBox.setValue("");
+                fillShelf();
+            }).chosenWhen(() -> threadKind == kind && matches.isEmpty());
+        }
+        shelfY = y + (compact ? 18 : 24);
+        shelfColumns = Math.max(1, (width - 8) / SHELF);
+        shelfRows = Math.max(1, (pageY + pageHeight - 5 - shelfY) / SHELF);
+        fillShelf();
+    }
+
+    private void fillShelf() {
+        List<Floss> kind = new ArrayList<>();
+        for (Floss floss : FlossPalette.all()) {
+            int is = floss.metallic() ? 2 : FlossPalette.variegatedStops(floss.code()) != null ? 1 : 0;
+            if (is == threadKind) kind.add(floss);
+        }
+        if (threadKind == 0) {
+            // by hue, with the greys at the end
+            kind.sort(Comparator.comparingDouble(HoopScreen::hue));
+            int rows = (kind.size() + shelfColumns - 1) / shelfColumns;
+            for (int from = 0; from < kind.size(); from += rows) {
+                kind.subList(from, Math.min(kind.size(), from + rows)).sort(Comparator.comparingInt(HoopScreen::brightness).reversed());
+            }
+        }
+        shelf = kind;
+        scrollShelf(0);
+    }
+
+    private static int brightness(Floss floss) {
+        return (floss.rgb() >> 16 & 0xFF) * 30 + (floss.rgb() >> 8 & 0xFF) * 59 + (floss.rgb() & 0xFF) * 11;
+    }
+
+    /** Where a colour is on the colour wheel (0 to 1, from red), or 2 for one with hardly any colour in it. */
+    private static double hue(Floss floss) {
+        int r = floss.rgb() >> 16 & 0xFF, g = floss.rgb() >> 8 & 0xFF, b = floss.rgb() & 0xFF;
+        int most = Math.max(r, Math.max(g, b)), spread = most - Math.min(r, Math.min(g, b));
+        if (spread < 22) return 2;
+        double at = most == r ? (double) (g - b) / spread : most == g ? 2 + (double) (b - r) / spread : 4 + (double) (r - g) / spread;
+        // (starting a little before red, so that pinks and reds are not at opposite ends)
+        return (at / 6 + 1.08) % 1;
+    }
+
+    /** How many rows the grid has in all, or how many lines the search found. */
+    private int shelfLength() {
+        return colorText.isBlank() ? (shelf.size() + shelfColumns - 1) / shelfColumns : matches.size();
+    }
+
+    private void scrollShelf(int by) {
+        int to = Math.max(0, Math.min(shelfScroll + by, shelfLength() - shelfRows));
+        if (to == shelfScroll) return;
+        shelfScroll = to;
+        stale = true;
+    }
+
+    /** The thread at a place on the "all threads" page, or null. */
+    private @Nullable Floss shelfAt(double mouseX, double mouseY) {
+        int x = (int) Math.floor(mouseX) - panelX - pad, y = (int) Math.floor(mouseY) - shelfY;
+        if (tab != THREADS || x < 0 || y < 0 || y >= shelfRows * SHELF || x >= panelWidth - 2 * pad - 8) return null;
+        int row = y / SHELF + shelfScroll, column = x / SHELF;
+        if (!colorText.isBlank()) return row < matches.size() ? matches.get(row) : null;
+        int index = shelfIndex(row, column);
+        return index >= 0 ? shelf.get(index) : null;
+    }
+
+    private int shelfIndex(int row, int column) {
+        int rows = (shelf.size() + shelfColumns - 1) / shelfColumns;
+        if (column >= shelfColumns || row >= rows) return -1;
+        int index = threadKind == 0 ? column * rows + row : row * shelfColumns + column;
+        return index < shelf.size() ? index : -1;
+    }
+
+    private void initPiecePage() {
+        int x = panelX + pad, width = panelWidth - 2 * pad, half = width / 2 - 3, high = compact ? 16 : 20;
+        int step = compact ? 21 : 40, y = pageY + (compact ? 6 : 20);
+        pieceLabelY = y - 11;
+        titleBox = new EditBox(this.font, x + 5, y + 5, width - 10, 10, words("name"));
+        titleBox.setBordered(false);
+        titleBox.setMaxLength(PatternDraft.MAX_TITLE_LENGTH);
+        titleBox.setTextColor(SewingBox.CREAM);
+        titleBox.setValue(draft.title);
+        titleBox.setHint(words("name").copy().withStyle(ChatFormatting.GRAY));
+        titleBox.setResponder(text -> draft.title = text);
+        this.addRenderableWidget(titleBox);
+        y += step - (compact ? 0 : 3);
+        tile(words("shape.square"), "square", x, y, half, high, tip("shape"), () -> setShape(false)).named().chosenWhen(() -> !round);
+        tile(words("shape.round"), "round", x + half + 6, y, half, high, tip("shape"), () -> setShape(true)).named().chosenWhen(() -> round);
+        y += step;
+        tile(words("save"), "save", x, y, half, high, tip("save"), this::saveFile).named();
+        tile(words("load"), "open", x + half + 6, y, half, high, tip("load"),
+                () -> openPicker(Component.translatable("gui.hobbycrossstitch.files.patterns"), ModFolders.patterns(), List.of(OxsFormat.EXTENSION), this::loadPattern)).named();
+        y += step;
+        String[] icons = { "left", "up", "down", "right" };
+        int[][] ways = { { -1, 0 }, { 0, -1 }, { 0, 1 }, { 1, 0 } };
+        int from = compact ? x + width - 4 * 24 + 4 : x;
+        for (int i = 0; i < icons.length; i++) {
+            int[] way = ways[i];
+            tile(words("move." + icons[i]), icons[i], from + i * (compact ? 24 : 26), y, compact ? 20 : 24, high, tip("move"), () -> moveStitches(way[0], way[1]));
+        }
+        infoY = y + high + (compact ? 5 : 10);
+        info = "";
+        tile(words("reset"), "trash", x, pageY + pageHeight - high - (compact ? 5 : 8), width, high, tip("reset"), this::askReset).named().look(SewingBox.Look.RED);
+    }
+
+    // ---------------------------------------------------------------- painting the box
+
+    @Override
+    protected void paint(SewingBox box) {
+        int x = panelX + pad, width = panelWidth - 2 * pad;
+        box.wood(0, 0, this.width, top);
+        String name = draft.title.isBlank() ? this.title.getString() : draft.title;
+        box.text(this.font.plainSubstrByWidth(name, Math.max(20, this.width - 190)), 8, (top - 8) / 2, SewingBox.CREAM);
+        box.wood(MARGIN, top + MARGIN, railWidth, 5 * (compact ? 22 : 36) + (compact ? 6 : 4));
+        box.field(mapX - 1, mapY - 1, mapSize + 2, mapSize + 2, StitchRaster.CLOTH);
+
+        box.linen(panelX, pageY, panelWidth, pageHeight);
+        String[] names = new String[TABS.length];
+        for (int i = 0; i < names.length; i++) names[i] = Component.translatable(TABS[i]).getString();
+        box.tabs(this.font, panelX, pageY, panelWidth, names, tab);
+
+        if (tab == PATTERN) {
+            box.field(viewerX - 1, viewerY - 1, viewerWidth + 2, viewerHeight + 2, 0xFFF7F1E2);
+            boolean pages = reference.pageCount() > 1;
+            if (pages && previousPage != null && nextPage != null) {
+                int left = previousPage.button.getX() + previousPage.button.getWidth(), right = nextPage.button.getX();
+                if (right - left > 30) box.centred(this.font, shownPage, (left + right) / 2, viewerY - 19, SewingBox.INK);
+            }
+            int nameX = x + 68, nameWidth = (pages && previousPage != null ? previousPage.button.getX() : x + width - 44) - nameX - 4;
+            if (nameWidth > 20) box.text(this.font.plainSubstrByWidth(reference.name(), nameWidth), nameX, viewerY - 19, SewingBox.FAINT);
+        } else if (tab == THREADS) {
+            box.field(x, pageY + (compact ? 5 : 9), width, compact ? 16 : 20, 0xFF4A3420);
+            paintShelf(box, x, width);
+        } else {
+            box.field(x, titleBox == null ? pieceLabelY + 11 : titleBox.getY() - 5, width, compact ? 16 : 18, 0xFF4A3420);
+            if (compact) {
+                box.text(this.font.plainSubstrByWidth(words("move").getString(), width - 104), x, infoY - 17, SewingBox.FAINT);
+            } else {
+                box.text(words("name").getString(), x, pieceLabelY, SewingBox.FAINT);
+                box.text(words("shape").getString(), x, pieceLabelY + 37, SewingBox.FAINT);
+                box.text(words("file").getString(), x, pieceLabelY + 77, SewingBox.FAINT);
+                box.text(words("move").getString(), x, pieceLabelY + 117, SewingBox.FAINT);
+            }
+        }
+
+        // the threads in use, along the bottom
+        box.wood(0, barY, this.width, this.height - barY);
+        int size = compact ? 22 : 36, textX = 8 + size + 6, room = cardsX - 6 - textX;
+        box.swatch(8, barY + (compact ? 4 : 5), size, color);
+        boolean variegated = FlossPalette.variegatedStops(color.code()) != null;
+        String code = (FlossPalette.byCode(color.code()) != null ? "DMC " : "") + color.code();
+        box.text(this.font.plainSubstrByWidth(code, room), textX, barY + (compact ? 5 : 10), SewingBox.CREAM);
+        if (!variegated) box.text(this.font.plainSubstrByWidth(color.name(), room), textX, barY + (compact ? 16 : 22), SewingBox.SOFT);
+        for (int i = 0; i < cardsShown && firstCard + i < RECENT.size(); i++) {
+            Floss floss = RECENT.get(firstCard + i);
+            box.card(this.font, cardsX + i * CARD_STEP, barY + (compact ? 3 : 5), CARD, cardHeight, floss, floss.equals(color));
+        }
+    }
+
+    private void paintShelf(SewingBox box, int x, int width) {
+        if (colorText.isBlank()) {
+            for (int row = 0; row < shelfRows; row++) {
+                for (int column = 0; column < shelfColumns; column++) {
+                    int index = shelfIndex(row + shelfScroll, column);
+                    if (index < 0) continue;
+                    Floss floss = shelf.get(index);
+                    int sx = x + column * SHELF, sy = shelfY + row * SHELF;
+                    if (floss.equals(color)) box.rect(sx - 1, sy - 1, SHELF + 1, SHELF + 1, 0xFFFFFFFF);
+                    box.swatch(sx, sy, SHELF - 1, floss);
+                }
+            }
+        } else {
+            for (int row = 0; row < shelfRows && row + shelfScroll < matches.size(); row++) {
+                Floss floss = matches.get(row + shelfScroll);
+                box.swatch(x, shelfY + row * SHELF, SHELF - 1, floss);
+                box.text(this.font.plainSubstrByWidth(floss.label(), width - SHELF - 14), x + SHELF + 4, shelfY + row * SHELF + 2, row + shelfScroll == 0 ? SewingBox.INK : SewingBox.FAINT);
+            }
+            if (matches.isEmpty()) box.text(this.font.plainSubstrByWidth(words("color.none").getString(), width), x, shelfY + 2, SewingBox.INK);
+        }
+        int length = shelfLength();
+        if (length > shelfRows) {
+            int high = shelfRows * SHELF - 1, thumb = Math.max(8, high * shelfRows / length);
+            box.rect(x + width - 4, shelfY, 4, high, 0xFFCBBD9A);
+            box.rect(x + width - 4, shelfY + (high - thumb) * shelfScroll / (length - shelfRows), 4, thumb, 0xFF8A6238);
+        }
+    }
+
     private Component changeLengthLabel() {
-        return Component.translatable("gui.hobbycrossstitch.hoop.change_length", FlossPalette.CHANGE_LENGTHS[changeLengthChoice]);
-    }
-
-    private int topButton(int x, int width, String key, Runnable action) {
-        this.addRenderableWidget(Button.builder(Component.translatable("gui.hobbycrossstitch.hoop." + key), button -> action.run())
-                .bounds(x, 3, width, 20)
-                .tooltip(Tooltip.create(Component.translatable("gui.hobbycrossstitch.hoop." + key + ".tooltip")))
-                .build());
-        return x + width + 2;
-    }
-
-    private int toolButton(int x, int y, int width, Component label, String key, Runnable action) {
-        this.addRenderableWidget(Button.builder(label, button -> action.run())
-                .bounds(x, y, width, 20)
-                .tooltip(Tooltip.create(Component.translatable("gui.hobbycrossstitch.hoop." + key + ".tooltip")))
-                .build());
-        return x + width + 2;
-    }
-
-    private Button smallButton(String label, int x, int y, int width, String key, Runnable action) {
-        return this.addRenderableWidget(Button.builder(Component.literal(label), button -> action.run())
-                .bounds(x, y, width, ARROW - 2)
-                .tooltip(Tooltip.create(Component.translatable("gui.hobbycrossstitch.hoop." + key + ".tooltip")))
-                .build());
+        return words("change_every", FlossPalette.CHANGE_LENGTHS[changeLengthChoice]);
     }
 
     /** One step closer (+1) or further away (-1): each cloth pixel one screen pixel bigger or smaller. */
@@ -430,17 +654,10 @@ public class HoopScreen extends HobbyScreen {
         clothDirty = true;
     }
 
-    void toggleShape() {
-        round = !round;
+    private void setShape(boolean toRound) {
+        round = toRound;
         clothDirty = true;
-        this.rebuildWidgets();
-    }
-
-    private void scrollButton(String label, int x, int y, int width, int height, int dx, int dy) {
-        this.addRenderableWidget(Button.builder(Component.literal(label), button -> {
-            if (Draw.shiftDown()) moveStitches(dx, dy);
-            else step(dx, dy);
-        }).bounds(x, y, width, height).tooltip(Tooltip.create(Component.translatable("gui.hobbycrossstitch.hoop.scroll.tooltip"))).build());
+        ensureTextures();
     }
 
     /** Moves the hoop one grid square in a direction (each of dx, dy is -1, 0 or 1). */
@@ -519,17 +736,21 @@ public class HoopScreen extends HobbyScreen {
             clothDirty = true;
         }
         if (round) {
-            // the wooden ring is drawn once into a texture (again whenever the window changes size)
+            // The wooden ring is drawn once into a texture (again whenever it gets another size). It lies on top of the
+            // cloth, so around it is the bottom of the sewing box: that hides the cloth that sticks out from under it.
             int size = clothPx + 2 * HOOP * guiScale;
-            if (size != ringSize) {
+            int left = originPxX - HOOP * guiScale, up = originPxY - HOOP * guiScale;
+            if (box != null && (size != ringSize || left != ringLeft || up != ringTop)) {
                 ringSize = size;
+                ringLeft = left;
+                ringTop = up;
                 int[] ring = new int[size * size];
                 double middle = size / 2.0, inner = clothPx / 2.0;
                 for (int y = 0; y < size; y++) {
                     for (int x = 0; x < size; x++) {
                         double dx = x + 0.5 - middle, dy = y + 0.5 - middle;
                         double depth = (Math.sqrt(dx * dx + dy * dy) - inner) / guiScale;
-                        ring[y * size + x] = depth >= 0 && depth < HOOP ? WOOD[(int) depth] : 0;
+                        ring[y * size + x] = depth < 0 ? 0 : depth < HOOP ? SewingBox.WOOD[(int) depth] : box.background((left + x) / guiScale, (up + y) / guiScale);
                     }
                 }
                 if (ringTexture != null) ringTexture.close();
@@ -548,6 +769,7 @@ public class HoopScreen extends HobbyScreen {
         ringTexture = null;
         ringSize = 0;
         reference.close();
+        closeBox();
     }
 
     // ---------------------------------------------------------------- drawing
@@ -558,25 +780,31 @@ public class HoopScreen extends HobbyScreen {
         // metallic stitches twinkle: the cloth is drawn again each time the twinkle moves on, a few times a second
         int twinkle = draft.hasMetallic() ? StitchRaster.twinkleFrame(now) : StitchRaster.NO_TWINKLE;
         settleSlide(now);
+        if (clothDirty) info = "";
         if (clothTexture != null) {
             if (sliding()) {
                 drawSlidingCloth(now, twinkle);
             } else if (clothDirty || animating || twinkle != lastTwinkle) {
-                animating = StitchRaster.draw(draft, pixels, viewX, viewY, view, round, stitchedAt, now, twinkle);
+                animating = StitchRaster.draw(draft, pixels, viewX, viewY, view, false, stitchedAt, now, twinkle);
                 uploadCloth();
                 clothDirty = false;
                 lastTwinkle = twinkle;
             }
         }
-        boolean variegated = FlossPalette.variegatedStops(color.code()) != null;
-        if (changeLengthButton != null) Draw.show(changeLengthButton, variegated && matches.isEmpty() && !referenceBig);
+        refreshTexts();
+        drawBox(graphics);
 
         // the hoop and cloth are drawn in real screen pixels so every cloth pixel comes out the same size
         Draw.push(graphics, 1F / guiScale);
-        drawHoop(graphics);
+        if (!round) drawSquareHoop(graphics);
         Draw.picture(graphics, CLOTH_TEXTURE, originPxX, originPxY, originPxX + clothPx, originPxY + clothPx);
         drawGuides(graphics);
+        if (round && ringTexture != null) {
+            int left = originPxX - HOOP * guiScale, up = originPxY - HOOP * guiScale;
+            Draw.picture(graphics, RING_TEXTURE, left, up, left + ringSize, up + ringSize);
+        }
         drawNumbers(graphics);
+        drawArrows(graphics);
         // the exact mouse position: the whole-number one the screen is handed is too coarse for small cells
         double exactX = Draw.mouseX() * guiScale;
         double exactY = Draw.mouseY() * guiScale;
@@ -584,14 +812,8 @@ public class HoopScreen extends HobbyScreen {
         Draw.pop(graphics);
 
         drawMap(graphics);
-        drawColorPanel(graphics, mouseX, mouseY, variegated);
-        if (!referenceBig || matches.isEmpty()) {
-            reference.draw(graphics, this.font, viewerX, viewerY, viewerWidth, viewerHeight);
-        } else {
-            // the big viewer leaves room for the colour matches while a colour is being typed
-            int taken = MATCH_ROWS * ROW_HEIGHT + 2;
-            reference.draw(graphics, this.font, viewerX, viewerY + taken, viewerWidth, Math.max(0, viewerHeight - taken));
-        }
+        if (tab == PATTERN) reference.draw(graphics, this.font, viewerX, viewerY, viewerWidth, viewerHeight);
+        if (tab == PIECE) Draw.ink(graphics, this.font, this.font.plainSubstrByWidth(info, panelWidth - 2 * pad), panelX + pad, infoY, SewingBox.INK);
         if (!status.isEmpty() && now < statusUntil) {
             String line = this.font.plainSubstrByWidth(status, Math.max(20, clothSize - 8));
             // along the bottom of the hoop, out of the way of the grid numbers at the top
@@ -601,11 +823,91 @@ public class HoopScreen extends HobbyScreen {
         }
         drawWidgets(graphics, mouseX, mouseY);
 
-        if (strokeButton < 0 && !lineMode && overCloth(mouseX, mouseY)) {
+        drawHovered(graphics, mouseX, mouseY);
+        if (strokeButton >= 0 || lineStartX >= 0) return;
+        if (tool != Tool.LINE && overCloth(mouseX, mouseY)) {
             int cellX = cellAt(exactX - originPxX) + viewX, cellY = cellAt(exactY - originPxY) + viewY;
             Floss under = showing(cellX, cellY) ? draft.flossAt(cellX, cellY) : null;
             if (under != null) Draw.tooltip(graphics, this, under.label(), mouseX, mouseY);
         }
+        int card = cardAt(mouseX, mouseY);
+        if (card >= 0) {
+            Draw.outline(graphics, cardsX + (card - firstCard) * CARD_STEP, barY + (compact ? 3 : 5), CARD, cardHeight, 0xFFFFF7E0);
+            Draw.tooltip(graphics, this, describe(RECENT.get(card)), mouseX, mouseY);
+        } else if (mouseY >= barY && mouseX < cardsX - 6 && (changeLength == null || !changeLength.shown())) {
+            Draw.tooltip(graphics, this, describe(color), mouseX, mouseY);
+        }
+        Floss onShelf = shelfAt(mouseX, mouseY);
+        if (onShelf != null) {
+            int column = colorText.isBlank() ? (mouseX - panelX - pad) / SHELF : 0;
+            Draw.outline(graphics, panelX + pad + column * SHELF - 1, shelfY + (mouseY - shelfY) / SHELF * SHELF - 1, colorText.isBlank() ? SHELF + 1 : panelWidth - 2 * pad - 8, SHELF + 1, colorText.isBlank() ? 0xFFFFFFFF : SewingBox.FAINT);
+            Draw.tooltip(graphics, this, describe(onShelf), mouseX, mouseY);
+        }
+    }
+
+    private static String describe(Floss floss) {
+        return FlossPalette.variegatedStops(floss.code()) != null ? floss.label() : floss.label() + "  #" + floss.hex();
+    }
+
+    /** Which of the recent threads has its card under the mouse, or -1. */
+    private int cardAt(double mouseX, double mouseY) {
+        int x = (int) Math.floor(mouseX) - cardsX, y = (int) Math.floor(mouseY) - barY - (compact ? 3 : 5);
+        if (x < 0 || y < 0 || y >= cardHeight || x % CARD_STEP >= CARD || x / CARD_STEP >= cardsShown) return -1;
+        int index = firstCard + x / CARD_STEP;
+        return index < RECENT.size() ? index : -1;
+    }
+
+    /** What is written on the box can change by itself (a picture finishes loading, the name is typed): then it is painted again. */
+    private void refreshTexts() {
+        show(changeLength, FlossPalette.variegatedStops(color.code()) != null);
+        boolean pages = reference.pageCount() > 1;
+        show(previousPage, pages);
+        show(nextPage, pages);
+        String page = (reference.page() + 1) + " / " + reference.pageCount();
+        if (!page.equals(shownPage) || !draft.title.equals(shownTitle) || !reference.name().equals(shownFile)) stale = true;
+        shownPage = page;
+        shownFile = reference.name();
+        shownTitle = draft.title;
+        if (tab == PIECE && info.isEmpty()) {
+            int[] bounds = draft.bounds();
+            info = bounds == null ? words("info.empty").getString() : words("info", draft.stitchCount(), draft.palette.size(), bounds[2] - bounds[0], bounds[3] - bounds[1]).getString();
+        }
+    }
+
+    /** The arrows that are part of the hoop: bits of the same wood that grow out of its four sides. In screen pixels, like the hoop. */
+    private void drawArrows(GuiGraphicsExtractor graphics) {
+        int middle = (clothPx - ARROW_LENGTH * guiScale) / 2;
+        for (int side = 0; side < 4; side++) {
+            boolean across = side < 2, first = side % 2 == 0;
+            int x = originPxX + (across ? first ? -ARROW * guiScale : clothPx : middle);
+            int y = originPxY + (across ? middle : first ? -ARROW * guiScale : clothPx);
+            // "deep" counts from the cloth outwards, "along" along the hoop
+            for (int deep = 0; deep < ARROW; deep++) {
+                int cut = deep == ARROW - 1 ? 2 : deep == ARROW - 2 ? 1 : 0;
+                int edge = deep == 0 ? SewingBox.WOOD[0] : deep == ARROW - 1 ? SewingBox.WOOD[5] : 0;
+                strip(graphics, x, y, across, first, deep, cut, ARROW_LENGTH - cut, edge != 0 ? edge : SewingBox.WOOD[5]);
+                if (edge == 0) {
+                    boolean outer = deep == ARROW - 2;
+                    strip(graphics, x, y, across, first, deep, cut + 1, ARROW_LENGTH - cut - 1, outer ? first ? 0xFFD6B277 : SewingBox.WOOD[1] : SewingBox.WOOD[2]);
+                    if (!outer) {
+                        strip(graphics, x, y, across, first, deep, 1, 2, 0xFFD6B277);
+                        strip(graphics, x, y, across, first, deep, ARROW_LENGTH - 2, ARROW_LENGTH - 1, SewingBox.WOOD[1]);
+                    }
+                }
+            }
+            for (int k = 0; k < 5; k++) {
+                for (int thick = 0; thick < 2; thick++) {
+                    strip(graphics, x, y, across, first, 9 - k + thick, 15 - k, 16 - k, 0xFF3B2410);
+                    strip(graphics, x, y, across, first, 9 - k + thick, 15 + k, 16 + k, 0xFF3B2410);
+                }
+            }
+        }
+    }
+
+    private void strip(GuiGraphicsExtractor graphics, int x, int y, boolean across, boolean first, int deep, int from, int to, int argb) {
+        int out = first ? ARROW - 1 - deep : deep, g = guiScale;
+        if (across) graphics.fill(x + out * g, y + from * g, x + (out + 1) * g, y + to * g, argb);
+        else graphics.fill(x + from * g, y + out * g, x + to * g, y + (out + 1) * g, argb);
     }
 
     private void uploadCloth() {
@@ -631,11 +933,6 @@ public class HoopScreen extends HobbyScreen {
         for (int y = 0; y < width; y++) {
             int sy = Math.max(0, Math.min(from - 1, y - offsetY + margin));
             for (int x = 0; x < width; x++) {
-                // a round hoop still shows only its circle; the cloth moves under it
-                if (round && !StitchRaster.insideRound(x / StitchRaster.CELL, y / StitchRaster.CELL, view)) {
-                    pixels[y * width + x] = 0;
-                    continue;
-                }
                 int sx = Math.max(0, Math.min(from - 1, x - offsetX + margin));
                 pixels[y * width + x] = slidePixels[sy * from + sx];
             }
@@ -643,19 +940,12 @@ public class HoopScreen extends HobbyScreen {
         uploadCloth();
     }
 
-    private void drawHoop(GuiGraphicsExtractor graphics) {
+    private void drawSquareHoop(GuiGraphicsExtractor graphics) {
         int band = guiScale;
-        if (round) {
-            if (ringSize != 0) {
-                int left = originPxX - HOOP * band, top = originPxY - HOOP * band;
-                Draw.picture(graphics, RING_TEXTURE, left, top, left + ringSize, top + ringSize);
-            }
-            return;
-        }
         // the comically square hoop: nested squares of wood
         for (int i = HOOP; i >= 1; i--) {
             int inset = i * band;
-            graphics.fill(originPxX - inset, originPxY - inset, originPxX + clothPx + inset, originPxY + clothPx + inset, WOOD[i - 1]);
+            graphics.fill(originPxX - inset, originPxY - inset, originPxX + clothPx + inset, originPxY + clothPx + inset, SewingBox.WOOD[i - 1]);
         }
     }
 
@@ -672,26 +962,14 @@ public class HoopScreen extends HobbyScreen {
         for (int i = 0; i < SIZE; i += GRID) {
             int offsetX = (i - viewX) * cellPx + slideX, offsetY = (i - viewY) * cellPx + slideY;
             if (offsetX >= 0 && offsetX < clothPx && (i > 0 || viewX < 0)) {
-                int reach = reach(offsetX);
                 int px = originPxX + offsetX;
-                int top = Math.max(clothTop, (view / 2 - reach) * cellPx);
-                int bottom = (view / 2 + reach) * cellPx;
-                if (bottom > top) graphics.fill(px, originPxY + top, px + texel, originPxY + bottom, i == 0 ? 0x80000000 : 0x30000000);
+                if (clothPx > clothTop) graphics.fill(px, originPxY + clothTop, px + texel, originPxY + clothPx, i == 0 ? 0x80000000 : 0x30000000);
             }
             if (offsetY >= 0 && offsetY < clothPx && (i > 0 || viewY < 0)) {
-                int reach = reach(offsetY);
                 int py = originPxY + offsetY;
-                int left = Math.max(clothLeft, (view / 2 - reach) * cellPx), right = (view / 2 + reach) * cellPx;
-                if (right > left) graphics.fill(originPxX + left, py, originPxX + right, py + texel, i == 0 ? 0x80000000 : 0x30000000);
+                if (clothPx > clothLeft) graphics.fill(originPxX + clothLeft, py, originPxX + clothPx, py + texel, i == 0 ? 0x80000000 : 0x30000000);
             }
         }
-    }
-
-    /** How many cells either side of the middle a guide line at this distance across the view reaches (a round hoop cuts them short). */
-    private int reach(int offsetPx) {
-        if (!round) return view / 2;
-        double column = (double) offsetPx / cellPx - view / 2.0;
-        return (int) Math.sqrt(Math.max(0, view / 2.0 * (view / 2.0) - column * column));
     }
 
     /**
@@ -747,7 +1025,7 @@ public class HoopScreen extends HobbyScreen {
     private void drawCursor(GuiGraphicsExtractor graphics, int mousePxX, int mousePxY) {
         boolean over = mousePxX >= originPxX && mousePxY >= originPxY && mousePxX < originPxX + clothPx && mousePxY < originPxY + clothPx;
         if (!over && lineStartX < 0) return;
-        if (lineMode) {
+        if (tool == Tool.LINE) {
             int cornerX = corner(mousePxX - originPxX), cornerY = corner(mousePxY - originPxY);
             int px = originPxX + cornerX * cellPx, py = originPxY + cornerY * cellPx;
             if (lineStartX >= 0) {
@@ -773,83 +1051,14 @@ public class HoopScreen extends HobbyScreen {
 
     /** The little map of the whole cloth, with the part the hoop shows marked. */
     private void drawMap(GuiGraphicsExtractor graphics) {
-        graphics.fill(mapX - 1, mapY - 1, mapX + MAP + 1, mapY + MAP + 1, 0xFF000000);
-        graphics.fill(mapX, mapY, mapX + MAP, mapY + MAP, StitchRaster.CLOTH);
         int[] bounds = draft.bounds();
         if (bounds != null) {
-            graphics.fill(mapX + bounds[0] * MAP / SIZE, mapY + bounds[1] * MAP / SIZE,
-                    mapX + Math.max(bounds[0] * MAP / SIZE + 1, bounds[2] * MAP / SIZE), mapY + Math.max(bounds[1] * MAP / SIZE + 1, bounds[3] * MAP / SIZE), 0xFFB05060);
+            graphics.fill(mapX + bounds[0] * mapSize / SIZE, mapY + bounds[1] * mapSize / SIZE,
+                    mapX + Math.max(bounds[0] * mapSize / SIZE + 1, bounds[2] * mapSize / SIZE), mapY + Math.max(bounds[1] * mapSize / SIZE + 1, bounds[3] * mapSize / SIZE), 0xFFB05060);
         }
-        int x = mapX + Math.max(0, viewX) * MAP / SIZE, top = mapY + Math.max(0, viewY) * MAP / SIZE;
-        int right = mapX + Math.min(SIZE, viewX + view) * MAP / SIZE, bottom = mapY + Math.min(SIZE, viewY + view) * MAP / SIZE;
+        int x = mapX + Math.max(0, viewX) * mapSize / SIZE, top = mapY + Math.max(0, viewY) * mapSize / SIZE;
+        int right = mapX + Math.min(SIZE, viewX + view) * mapSize / SIZE, bottom = mapY + Math.min(SIZE, viewY + view) * mapSize / SIZE;
         Draw.outline(graphics, x, top, Math.max(2, right - x), Math.max(2, bottom - top), 0xFF000000);
-    }
-
-    private void drawColorPanel(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean variegated) {
-        // the colour in use, next to the box
-        int boxRight = colorBox != null ? colorBox.getX() + colorBox.getWidth() : panelX;
-        swatch(graphics, boxRight + 4, TOP, 18, color);
-        String current = this.font.plainSubstrByWidth(color.label(), Math.max(0, panelX + panelWidth - boxRight - 28));
-        Draw.text(graphics, this.font, current, boxRight + 26, TOP + 5, 0xFFFFFFFF);
-        if (mouseX >= boxRight + 4 && mouseX < panelX + panelWidth && mouseY >= TOP && mouseY < TOP + 18) {
-            Draw.tooltip(graphics, this, variegated ? color.label() : color.label() + "  #" + color.hex(), mouseX, mouseY);
-        }
-
-        if (!matches.isEmpty()) {
-            graphics.fill(panelX, matchY - 1, panelX + panelWidth, matchY + MATCH_ROWS * ROW_HEIGHT + 1, 0xC0000000);
-            for (int i = 0; i < matches.size(); i++) {
-                Floss floss = matches.get(i);
-                int y = matchY + i * ROW_HEIGHT;
-                boolean hovered = mouseX >= panelX && mouseX < panelX + panelWidth && mouseY >= y && mouseY < y + ROW_HEIGHT;
-                if (hovered) graphics.fill(panelX, y, panelX + panelWidth, y + ROW_HEIGHT, 0x40FFFFFF);
-                swatch(graphics, panelX + 1, y + 1, ROW_HEIGHT - 2, floss);
-                Draw.text(graphics, this.font, this.font.plainSubstrByWidth(floss.label(), panelWidth - ROW_HEIGHT - 4), panelX + ROW_HEIGHT + 2, y + 2, i == 0 ? 0xFFFFFFFF : 0xFFD0D0D0);
-            }
-        } else if (!referenceBig && !variegated) {
-            Component hint = Component.translatable(colorText.isBlank() ? "gui.hobbycrossstitch.hoop.color.hint" : "gui.hobbycrossstitch.hoop.color.none");
-            Draw.wrapped(graphics, this.font, hint, panelX, matchY + 2, panelWidth, 0xFFA8A8A8);
-        } else if (!referenceBig) {
-            Draw.wrapped(graphics, this.font, Component.translatable("gui.hobbycrossstitch.hoop.change_length.note"), panelX, matchY + 26, panelWidth, 0xFFA8A8A8);
-        }
-
-        if (!referenceBig) {
-            Draw.text(graphics, this.font, Component.translatable("gui.hobbycrossstitch.hoop.recent").getString(), panelX, recentY - 10, 0xFFD0D0D0);
-            for (int i = 0; i < RECENT.size(); i++) {
-                int x = panelX + (i % recentColumns) * SWATCH, y = recentY + (i / recentColumns) * SWATCH;
-                Floss floss = RECENT.get(i);
-                swatch(graphics, x, y, SWATCH - 1, floss);
-                if (mouseX >= x && mouseX < x + SWATCH && mouseY >= y && mouseY < y + SWATCH) {
-                    Draw.outline(graphics, x - 1, y - 1, SWATCH + 1, SWATCH + 1, 0xFFFFFFFF);
-                    Draw.tooltip(graphics, this, floss.label(), mouseX, mouseY);
-                }
-            }
-        }
-    }
-
-    /**
-     * A little square of thread colour, drawn like a stitch so it shows the same shading as the cloth.
-     * A variegated thread shows its colours side by side; a metallic one gets a glint.
-     */
-    private static void swatch(GuiGraphicsExtractor graphics, int x, int y, int size, Floss floss) {
-        graphics.fill(x, y, x + size, y + size, 0xFF000000);
-        int[] stops = FlossPalette.variegatedStops(floss.code());
-        if (stops != null) {
-            int inner = size - 2;
-            for (int i = 0; i < stops.length; i++) {
-                graphics.fill(x + 1 + inner * i / stops.length, y + 1, x + 1 + inner * (i + 1) / stops.length, y + size - 1, 0xFF000000 | stops[i]);
-            }
-            return;
-        }
-        graphics.fill(x + 1, y + 1, x + size - 1, y + size - 1, 0xFF000000 | floss.rgb());
-        int light = StitchRaster.lighter(floss.rgb()), dark = StitchRaster.darker(floss.rgb());
-        for (int i = 1; i < size - 1; i++) {
-            graphics.fill(x + i, y + i, x + i + 1, y + i + 1, dark);
-            graphics.fill(x + i, y + size - 1 - i, x + i + 1, y + size - i, light);
-        }
-        if (floss.metallic()) {
-            graphics.fill(x + size - 4, y + 1, x + size - 1, y + 2, 0xFFFFFFFF);
-            graphics.fill(x + size - 2, y + 1, x + size - 1, y + 4, 0xFFFFFFFF);
-        }
     }
 
     // ---------------------------------------------------------------- mouse and keys
@@ -864,7 +1073,7 @@ public class HoopScreen extends HobbyScreen {
     }
 
     private boolean overMap(double mouseX, double mouseY) {
-        return mouseX >= mapX && mouseY >= mapY && mouseX < mapX + MAP && mouseY < mapY + MAP;
+        return mouseX >= mapX && mouseY >= mapY && mouseX < mapX + mapSize && mouseY < mapY + mapSize;
     }
 
     /** Column or row of the hoop's view (0-63) for a distance in screen pixels from the cloth's corner. */
@@ -884,8 +1093,8 @@ public class HoopScreen extends HobbyScreen {
     }
 
     private void moveMapTo(double mouseX, double mouseY) {
-        int x = nearestStop((int) Math.round((mouseX - mapX) * SIZE / MAP - view / 2.0), stopsX);
-        int y = nearestStop((int) Math.round((mouseY - mapY) * SIZE / MAP - view / 2.0), stopsY);
+        int x = nearestStop((int) Math.round((mouseX - mapX) * SIZE / mapSize - view / 2.0), stopsX);
+        int y = nearestStop((int) Math.round((mouseY - mapY) * SIZE / mapSize - view / 2.0), stopsY);
         moveViewTo(x, y);
     }
 
@@ -909,41 +1118,41 @@ public class HoopScreen extends HobbyScreen {
             return true;
         }
 
-        // a colour match or a recent colour
-        if (button == LEFT && mouseX >= panelX && mouseX < panelX + panelWidth) {
-            if (!matches.isEmpty() && mouseY >= matchY && mouseY < matchY + matches.size() * ROW_HEIGHT) {
-                pickMatch((int) ((mouseY - matchY) / ROW_HEIGHT));
+        if (button == LEFT) {
+            int card = cardAt(mouseX, mouseY);
+            Floss picked = card >= 0 ? RECENT.get(card) : shelfAt(mouseX, mouseY);
+            if (picked != null) {
+                setColor(picked);
                 return true;
-            }
-            if (!referenceBig && mouseY >= recentY) {
-                int column = (int) ((mouseX - panelX) / SWATCH), row = (int) ((mouseY - recentY) / SWATCH);
-                int index = row * recentColumns + column;
-                if (column < recentColumns && index < RECENT.size()) {
-                    setColor(RECENT.get(index));
-                    return true;
-                }
             }
         }
 
         if (overCloth(mouseX, mouseY)) {
             double offsetX = mouseX * guiScale - originPxX, offsetY = mouseY * guiScale - originPxY;
-            if (lineMode) {
+            if (tool == Tool.LINE && button != MIDDLE) {
                 if (button == LEFT) {
                     // (a line starts and ends on the cloth, not in the numbered strips)
                     lineStartX = Math.max(0, corner(offsetX) + viewX);
                     lineStartY = Math.max(0, corner(offsetY) + viewY);
                 } else if (button == RIGHT) {
-                    removeLineNear(offsetX / cellPx + viewX, offsetY / cellPx + viewY);
+                    removeLineNear(offsetX / cellPx + viewX, offsetY / cellPx + viewY, 1.5);
                 }
                 return true;
             }
             int cellX = cellAt(offsetX) + viewX, cellY = cellAt(offsetY) + viewY;
-            if (button == MIDDLE) {
+            if (button == MIDDLE || button == LEFT && tool == Tool.PICK) {
                 Floss under = showing(cellX, cellY) ? draft.flossAt(cellX, cellY) : null;
-                if (under != null) setColor(threadOf(under));
+                if (under != null) {
+                    setColor(threadOf(under));
+                    // (picked up to stitch with)
+                    if (tool == Tool.PICK) tool = Tool.STITCH;
+                }
                 return true;
             }
             if (button == LEFT || button == RIGHT) {
+                unpicking = button == RIGHT || tool == Tool.UNPICK;
+                // a line that is clicked exactly goes before the stitch under it
+                if (tool == Tool.UNPICK && removeLineNear(offsetX / cellPx + viewX, offsetY / cellPx + viewY, 0.3)) return true;
                 strokeButton = button;
                 beforeStroke = undoStep();
                 lastCellX = cellX;
@@ -1003,6 +1212,16 @@ public class HoopScreen extends HobbyScreen {
 
     @Override
     protected boolean scrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (scrollY != 0 && mouseY >= barY) {
+            int to = Math.max(0, Math.min(firstCard - (int) Math.signum(scrollY), RECENT.size() - cardsShown));
+            if (to != firstCard) stale = true;
+            firstCard = to;
+            return true;
+        }
+        if (scrollY != 0 && tab == THREADS && mouseX >= panelX && mouseY >= pageY && mouseY < pageY + pageHeight) {
+            scrollShelf(-3 * (int) Math.signum(scrollY));
+            return true;
+        }
         if (overViewer(mouseX, mouseY) && scrollY != 0) {
             reference.zoomAt(mouseX, mouseY, viewerX, viewerY, viewerWidth, viewerHeight, Math.pow(1.2, scrollY));
             return true;
@@ -1041,7 +1260,7 @@ public class HoopScreen extends HobbyScreen {
                 return true;
             }
         }
-        return false;
+        return super.typed(key, shift, control);
     }
 
     @Override
@@ -1053,6 +1272,7 @@ public class HoopScreen extends HobbyScreen {
             loadPattern(file);
         } else if (ReferenceLoader.isSupported(file)) {
             reference.open(file);
+            openTab(PATTERN);
         } else {
             say(Component.translatable("gui.hobbycrossstitch.hoop.status.unknown_file").getString());
         }
@@ -1074,7 +1294,7 @@ public class HoopScreen extends HobbyScreen {
     private void touch(int cellX, int cellY) {
         if (!showing(cellX, cellY)) return;
         boolean changed;
-        if (strokeButton == LEFT) {
+        if (!unpicking) {
             Floss thread = color;
             int[] stops = FlossPalette.variegatedStops(color.code());
             long used = 0;
@@ -1096,7 +1316,7 @@ public class HoopScreen extends HobbyScreen {
             rememberForUndo(beforeStroke);
             beforeStroke = null;
         }
-        stitchedAt[cellY * SIZE + cellX] = strokeButton == LEFT ? System.currentTimeMillis() : 0;
+        stitchedAt[cellY * SIZE + cellX] = !unpicking ? System.currentTimeMillis() : 0;
         clothDirty = true;
     }
 
@@ -1116,9 +1336,10 @@ public class HoopScreen extends HobbyScreen {
         clothDirty = true;
     }
 
-    private void removeLineNear(double x, double y) {
+    /** Takes out the line nearest to this place on the cloth, if it is within {@code reach} cells. */
+    private boolean removeLineNear(double x, double y, double reach) {
         int nearest = -1;
-        double best = 1.5 * 1.5;
+        double best = reach * reach;
         for (int i = 0; i < draft.lines.size(); i++) {
             double distance = draft.lines.get(i).distanceSq(x, y);
             if (distance < best) {
@@ -1126,10 +1347,11 @@ public class HoopScreen extends HobbyScreen {
                 nearest = i;
             }
         }
-        if (nearest < 0) return;
+        if (nearest < 0) return false;
         rememberForUndo(undoStep());
         draft.lines.remove(nearest);
         clothDirty = true;
+        return true;
     }
 
     private void undo() {
@@ -1169,9 +1391,16 @@ public class HoopScreen extends HobbyScreen {
 
     void setColor(Floss floss) {
         color = floss;
-        RECENT.remove(floss);
-        RECENT.add(0, floss);
-        while (RECENT.size() > MAX_RECENT) RECENT.remove(RECENT.size() - 1);
+        // a thread that has a card keeps its place, so the cards do not jump about
+        int at = RECENT.indexOf(floss);
+        if (at < 0) {
+            RECENT.add(0, floss);
+            while (RECENT.size() > MAX_RECENT) RECENT.remove(RECENT.size() - 1);
+            at = 0;
+        }
+        if (at < firstCard) firstCard = at;
+        if (at >= firstCard + cardsShown) firstCard = at - cardsShown + 1;
+        stale = true;
     }
 
     private void pickMatch(int index) {
@@ -1211,6 +1440,7 @@ public class HoopScreen extends HobbyScreen {
             clothDirty = true;
             if (titleBox != null) titleBox.setValue(draft.title);
             rememberColors();
+            stale = true;
             say(Component.translatable("gui.hobbycrossstitch.hoop.status.loaded", file.getFileName().toString()).getString());
         } catch (Exception e) {
             say(Component.translatable("gui.hobbycrossstitch.hoop.status.load_failed", String.valueOf(e.getMessage())).getString());
