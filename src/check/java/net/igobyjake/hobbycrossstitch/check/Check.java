@@ -539,7 +539,8 @@ public final class Check {
             }
             case 4 -> {
                 mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
-                key(screen(), "right");
+                press(screen(), "-", 0);
+                press(screen(), "-", 0);
                 press(screen(), "Size", 0);
                 key(screen(), "right");
                 press(screen(), "Done", 0);
@@ -548,7 +549,7 @@ public final class Check {
             }
             case 5 -> {
                 DisplaySettings display = PieceData.display(mc.player.getMainHandItem());
-                ok("server: the framing came back: " + display, display.scale() == 1 && display.left() == 0 && display.right() == 2);
+                ok("server: the framing came back: " + display, display.scale() == 1 && display.left() == -2 && display.bottom() == -2);
                 mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, new BlockHitResult(new Vec3(0.5, -57.5, -2), Direction.SOUTH, new BlockPos(0, -58, -3), false));
                 waited = 60;
                 stage = 6;
@@ -913,9 +914,9 @@ public final class Check {
             }
             case 140 -> {
                 shot(mc, "check_6_a_round");
-                int wide = num(s, "framedWidth");
+                double wide = length(s);
                 pull(s, 1, 30);
-                ok("a round frame grows around its middle: " + wide + " to " + trim(s), display(s).left() > 1 && display(s).left() == display(s).right() && display(s).left() == display(s).top());
+                ok("a round frame grows around its middle: " + wide + " to " + length(s) + ", " + trim(s), display(s).left() > 1 && display(s).left() == display(s).right() && display(s).left() == display(s).top());
                 press(s, "Square", 0);
                 press(s, "Fit the stitching", 0);
                 pull(s, 1, 24);

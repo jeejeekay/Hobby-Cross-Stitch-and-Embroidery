@@ -58,7 +58,6 @@ public class PieceScreen extends SewingScreen {
     private int[] crop;
     private @Nullable PixelTexture clothTexture, framedTexture;
     private boolean framedStale = true;
-    private int framedWidth = 1, framedHeight = 1;
 
     private boolean compact;
     private int top, viewX, viewY, viewWidth, viewHeight, panelX, panelWidth, pageY, pageHeight, pad;
@@ -151,6 +150,12 @@ public class PieceScreen extends SewingScreen {
     private void centre() {
         int[] c = crop, s = stitched;
         moveFrame(Math.floorDiv(s[0] + s[2] - c[0] - c[2], 2), Math.floorDiv(s[1] + s[3] - c[1] - c[3], 2));
+    }
+
+    /** How many pixels the framed piece is across (0) or down (1), frame included. */
+    private int framed(int way) {
+        int wide = crop[2] - crop[0], tall = crop[3] - crop[1];
+        return way == 0 ? StitchRaster.framedWidth(round, wide, tall) : StitchRaster.framedWidth(round, tall, wide);
     }
 
     /** The longest side, frame included, in pixels of the picture (512 to a block at the normal stitch size). */
@@ -278,7 +283,7 @@ public class PieceScreen extends SewingScreen {
     private void aim() {
         toMiddleX = (crop[0] + crop[2]) * StitchRaster.CELL / 2.0;
         toMiddleY = (crop[1] + crop[3]) * StitchRaster.CELL / 2.0;
-        int wide = StitchRaster.framedWidth(round, crop[2] - crop[0], crop[3] - crop[1]), tall = StitchRaster.framedWidth(round, crop[3] - crop[1], crop[2] - crop[0]);
+        int wide = framed(0), tall = framed(1);
         double fit = Math.min((viewWidth - 44.0) / wide, (viewHeight - 44.0) / tall) * guiScale;
         // whole screen pixels, so that every stitch pixel is the same size
         toZoom = fit >= 1 ? Math.floor(fit) : Math.max(0.05, fit);
@@ -331,10 +336,8 @@ public class PieceScreen extends SewingScreen {
         if (framedStale) {
             framedStale = false;
             StitchRaster.Image image = StitchRaster.frame(cloth, crop, round);
-            framedWidth = image.width();
-            framedHeight = image.height();
             if (framedTexture != null) framedTexture.close();
-            framedTexture = new PixelTexture(FRAMED, PixelTexture.toNative(image.argb(), framedWidth, framedHeight), smooth);
+            framedTexture = new PixelTexture(FRAMED, PixelTexture.toNative(image.argb(), image.width(), image.height()), smooth);
         }
     }
 
@@ -349,8 +352,9 @@ public class PieceScreen extends SewingScreen {
 
     /** The outside of the frame on the screen right now, {left, top, right, bottom} in screen pixels. */
     private int[] frameOnScreen() {
-        double x = (crop[0] + crop[2]) * StitchRaster.CELL / 2.0 - framedWidth / 2.0, y = (crop[1] + crop[3]) * StitchRaster.CELL / 2.0 - framedHeight / 2.0;
-        return new int[] { screenX(x), screenY(y), screenX(x + framedWidth), screenY(y + framedHeight) };
+        int width = framed(0), height = framed(1);
+        double x = (crop[0] + crop[2]) * StitchRaster.CELL / 2.0 - width / 2.0, y = (crop[1] + crop[3]) * StitchRaster.CELL / 2.0 - height / 2.0;
+        return new int[] { screenX(x), screenY(y), screenX(x + width), screenY(y + height) };
     }
 
     @Override
@@ -425,7 +429,7 @@ public class PieceScreen extends SewingScreen {
         graphics.fill(f[0], y, f[2], y + 1, line);
         graphics.fill(f[0], y - 4, f[0] + 1, y + 5, line);
         graphics.fill(f[2] - 1, y - 4, f[2], y + 5, line);
-        String across = withUnit(framedWidth), down = withUnit(framedHeight);
+        String across = withUnit(framed(0)), down = withUnit(framed(1));
         int middle = (f[0] + f[2]) / 2, half = this.font.width(across) / 2 + 4;
         graphics.fill(middle - half, y - 6, middle + half, y + 7, SewingBox.EDGE);
         Draw.text(graphics, this.font, across, middle - half + 4, y - 3, line);
@@ -450,7 +454,7 @@ public class PieceScreen extends SewingScreen {
 
         int x = panelX + pad, width = panelWidth - 2 * pad;
         String cells = words("stitches", crop[2] - crop[0], crop[3] - crop[1]).getString();
-        String size = words("size.blocks", framedLength(0), framedLength(1)).getString();
+        String size = words("size.blocks", length(framed(0)), length(framed(1))).getString();
         if (tab == FRAME) {
             box.text(words("shape").getString(), x, pageY + (compact ? 5 : 9), SewingBox.FAINT);
             box.text(this.font.plainSubstrByWidth(words("margin").getString(), width), x, valueY - 11, SewingBox.FAINT);
@@ -470,12 +474,6 @@ public class PieceScreen extends SewingScreen {
             box.text(this.font.plainSubstrByWidth(words("size", Math.round(display.stitchesPerBlock())).getString(), width), x, infoY + 11, SewingBox.INK);
             note(box, "size.note", x, infoY + 27, width);
         }
-    }
-
-    /** How long the picture is across (0) or down (1), in blocks. */
-    private String framedLength(int way) {
-        int wide = crop[2] - crop[0], tall = crop[3] - crop[1];
-        return length(way == 0 ? StitchRaster.framedWidth(round, wide, tall) : StitchRaster.framedWidth(round, tall, wide));
     }
 
     /** A few words of explanation, where there is room for all of them. */
