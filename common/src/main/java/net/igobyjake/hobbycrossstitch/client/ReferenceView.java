@@ -35,8 +35,12 @@ public final class ReferenceView {
     /** Counts loads, so a slow load that is no longer wanted can be recognised and thrown away. */
     private int generation;
 
-    public boolean hasFile() {
-        return file != null;
+    public String name() {
+        return name;
+    }
+
+    public int page() {
+        return page;
     }
 
     public int pageCount() {
@@ -119,7 +123,6 @@ public final class ReferenceView {
     }
 
     public void draw(GuiGraphicsExtractor graphics, Font font, int x, int y, int width, int height) {
-        graphics.fill(x, y, x + width, y + height, 0x70000000);
         if (width < 8 || height < 8) return;
         if (texture != null) {
             if (fitNextDraw) {
@@ -142,9 +145,9 @@ public final class ReferenceView {
         } else if (error != null) {
             label = error;
         } else if (texture != null) {
-            label = name + (pageCount > 1 ? "  " + (page + 1) + "/" + pageCount : "") + "  " + Math.round(zoom * 100) + "%";
+            return;
         } else {
-            Draw.wrapped(graphics, font, Component.translatable("gui.hobbycrossstitch.reference.hint"), x + 4, y + 4, width - 8, 0xFFB8B8B8);
+            Draw.wrappedInk(graphics, font, Component.translatable("gui.hobbycrossstitch.reference.hint"), x + 6, y + 6, width - 12, SewingBox.FAINT);
             return;
         }
         label = font.plainSubstrByWidth(label, width - 6);
