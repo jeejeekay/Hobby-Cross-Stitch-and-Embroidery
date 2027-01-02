@@ -20,16 +20,17 @@ public record SetDisplayMessage(boolean mainHand, DisplaySettings display, boole
     }
 
     public SetDisplayMessage(FriendlyByteBuf buffer) {
-        this(buffer.readBoolean(), new DisplaySettings(buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt()), buffer.readBoolean());
+        this(buffer.readBoolean(), new DisplaySettings(buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt()), buffer.readBoolean());
     }
 
     @Override
     public void write(FriendlyByteBuf buffer) {
         buffer.writeBoolean(mainHand);
         buffer.writeVarInt(display.scale());
-        buffer.writeVarInt(display.margin());
-        buffer.writeVarInt(display.dx());
-        buffer.writeVarInt(display.dy());
+        buffer.writeVarInt(display.left());
+        buffer.writeVarInt(display.top());
+        buffer.writeVarInt(display.right());
+        buffer.writeVarInt(display.bottom());
         buffer.writeBoolean(round);
     }
 
