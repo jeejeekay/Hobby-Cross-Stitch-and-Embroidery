@@ -11,22 +11,23 @@ Minecraft version is made from. Change things there, not here.
 2. Use it with paper in your inventory. One paper becomes the cloth and the stitching screen opens.
 3. Stitch. The cloth is 256x256 squares and the hoop shows part of it (64x64 to start with). Move the hoop
    a grid square (10 stitches) at a time with the arrows on its four sides, the arrow keys or the mouse
-   wheel, or click the little map in the corner; the cloth slides over.
+   wheel, or click the little map on the left; the cloth slides over.
    **Hold Shift** with an arrow to move all the stitches a grid square instead, leaving the hoop where it is.
-   - **-** and **+** beside the top arrow zoom out and in, and so does Ctrl + the mouse wheel over the cloth.
+   - **-** and **+** under the map zoom out and in, and so does Ctrl + the mouse wheel over the cloth.
    - scroll all the way up, or all the way left, to see the grid numbers above and beside the cloth.
-   - the **Square / Round** button under the hoop changes its shape (a round hoop only stitches inside its circle).
-   - type a thread colour in the colour box: a DMC number (`310`), part of a name (`salmon`), or
-     `#RRGGBB` for the closest thread. Enter takes the first match. Colours you used are kept under it.
+   - **Square / Round** on the *Piece* tab changes the hoop's shape (a round hoop only stitches inside its circle).
+   - the *All Threads* tab shows every thread. Type to find one: a DMC number (`310`), part of a name (`salmon`), or
+     `#RRGGBB` for the closest thread. Enter takes the first match. The threads you use get a card along the
+     bottom; click a card to take that thread again.
    - **metallic** threads (DMC Light Effects, `E3821`, or type `metallic`) are shinier and twinkle.
    - **variegated** threads (`4010`, or type `variegated`) change colour as you stitch: each stitch takes the
-     next shade along the thread. The button under the colour box sets how many stitches a colour change takes.
-   - left click or drag stitches, right click unpicks, middle click picks up the colour under the cursor.
-   - **Lines** mode sews embroidery lines from one corner to another (right click removes one).
-   - Undo is Ctrl+Z. **Reset** wipes the cloth (it asks first, and Undo brings it back).
-4. The **pattern viewer** shows a picture or PDF of a pattern next to your work: press *Pattern...* (files in
+     next shade along the thread. The button beside the thread in use sets how many stitches a colour change takes.
+   - left click or drag uses the tool on the left: **Stitch**, **Line** (from one corner to another), **Unpick** or
+     **Pick** (takes the colour of a stitch). With any tool, right click unpicks and middle click picks a colour.
+   - Undo is Ctrl+Z. **Start Over** on the *Piece* tab wipes the cloth (it asks first, and Undo brings it back).
+4. The **pattern viewer** shows a picture or PDF of a pattern next to your work: press *Open...* on the *Pattern* tab (files in
    `config/hobbycrossstitch/reference`) or drop a file on the game window. Wheel zooms, drag moves.
-5. **Save** writes the whole cloth to `config/hobbycrossstitch/patterns` as an Open Cross Stitch (`.oxs`)
+5. **Save** (*Piece* tab) writes the whole cloth to `config/hobbycrossstitch/patterns` as an Open Cross Stitch (`.oxs`)
    file, the format other cross stitch programs read and write. **Load** (or dropping an `.oxs` file on
    the window) brings one back.
 6. **Take Off Hoop** gives you the finished **Cross Stitch**, already framed and ready to hang. Craft it with
