@@ -429,7 +429,8 @@ public class HoopScreen extends SewingScreen {
         colorBox.setMaxLength(32);
         colorBox.setTextColor(SewingBox.CREAM);
         colorBox.setValue(colorText);
-        colorBox.setHint(words("color.find").copy().withStyle(ChatFormatting.GRAY));
+        Component hint = words("color.find");
+        colorBox.setHint((this.font.width(hint) > width - 10 ? words("color.find.short") : hint).copy().withStyle(ChatFormatting.GRAY));
         colorBox.setResponder(text -> {
             colorText = text;
             matches = FlossPalette.search(text, MAX_MATCHES);
@@ -441,8 +442,8 @@ public class HoopScreen extends SewingScreen {
         y += height + 5;
         String[] kinds = { "solid", "variegated", "metallic" };
         for (int i = 0; i < kinds.length; i++) {
-            int kind = i, each = (width + 4) / kinds.length;
-            tile(words("kind." + kinds[i]), null, x + i * each, y, each - 4, compact ? 14 : 18, null, () -> {
+            int kind = i, gap = compact ? 1 : 4, each = (width + gap) / kinds.length;
+            tile(words("kind." + kinds[i]), null, x + i * each, y, each - gap, compact ? 14 : 18, null, () -> {
                 threadKind = kind;
                 shelfScroll = 0;
                 if (colorBox != null) colorBox.setValue("");
@@ -562,6 +563,7 @@ public class HoopScreen extends SewingScreen {
         box.linen(panelX, pageY, panelWidth, pageHeight);
         String[] names = new String[TABS.length];
         for (int i = 0; i < names.length; i++) names[i] = Component.translatable(TABS[i]).getString();
+        if (this.font.width(names[THREADS]) > panelWidth / TABS.length - 6) names[THREADS] = words("tab.threads.short").getString();
         box.tabs(this.font, panelX, pageY, panelWidth, names, tab);
 
         if (tab == PATTERN) {
@@ -579,7 +581,7 @@ public class HoopScreen extends SewingScreen {
         } else {
             box.field(x, titleBox == null ? pieceLabelY + 11 : titleBox.getY() - 5, width, compact ? 16 : 18, 0xFF4A3420);
             if (compact) {
-                box.text(this.font.plainSubstrByWidth(words("move").getString(), width - 104), x, infoY - 17, SewingBox.FAINT);
+                box.text(this.font.plainSubstrByWidth(words("move.short").getString(), width - 104), x, infoY - 17, SewingBox.FAINT);
             } else {
                 box.text(words("name").getString(), x, pieceLabelY, SewingBox.FAINT);
                 box.text(words("shape").getString(), x, pieceLabelY + 37, SewingBox.FAINT);
@@ -818,8 +820,9 @@ public class HoopScreen extends SewingScreen {
             String line = this.font.plainSubstrByWidth(status, Math.max(20, clothSize - 8));
             // along the bottom of the hoop, out of the way of the grid numbers at the top
             int y = clothY + clothSize - 13;
-            graphics.fill(clothX, y, clothX + this.font.width(line) + 8, y + 13, 0xD0000000);
-            Draw.text(graphics, this.font, line, clothX + 4, y + 3, 0xFFFFE080);
+            int x = clothX + (clothSize - this.font.width(line)) / 2;
+            graphics.fill(x - 4, y, x + this.font.width(line) + 4, y + 13, 0xD0000000);
+            Draw.text(graphics, this.font, line, x, y + 3, 0xFFFFE080);
         }
         drawWidgets(graphics, mouseX, mouseY);
 
@@ -870,7 +873,7 @@ public class HoopScreen extends SewingScreen {
         shownTitle = draft.title;
         if (tab == PIECE && info.isEmpty()) {
             int[] bounds = draft.bounds();
-            info = bounds == null ? words("info.empty").getString() : words("info", draft.stitchCount(), draft.palette.size(), bounds[2] - bounds[0], bounds[3] - bounds[1]).getString();
+            info = bounds == null ? words("info.empty").getString() : words("info", draft.stitchCount(), draft.palette.stream().map(Floss::code).distinct().count(), bounds[2] - bounds[0], bounds[3] - bounds[1]).getString();
         }
     }
 

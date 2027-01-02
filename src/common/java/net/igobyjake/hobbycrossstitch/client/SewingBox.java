@@ -173,7 +173,7 @@ final class SewingBox {
         rect(x + 1, y + 1, w - 3, h - 3, look.light);
         rect(x + 2, y + 2, w - 4, h - 4, look.face);
         int writing = active ? look.writing : look.writing & 0xFFFFFF | 0x60000000;
-        String shown = font.plainSubstrByWidth(label, w - 4 - (icon == null ? 0 : ICON + 4));
+        String shown = font.plainSubstrByWidth(label, w - 2 - (icon == null ? 0 : ICON + 4));
         int inside = font.width(shown) + (icon == null ? 0 : shown.isEmpty() ? ICON : ICON + 4);
         int left = x + (w - inside) / 2;
         if (icon != null) {

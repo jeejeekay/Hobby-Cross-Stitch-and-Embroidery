@@ -44,7 +44,7 @@
   "gui.hobbycrossstitch.hoop.reset.tooltip": "Start the whole cloth over. Asks first.",
   "gui.hobbycrossstitch.hoop.reset.title": "Start Over",
   "gui.hobbycrossstitch.hoop.reset.message": "This will erase all of your work here!... can be undone for a bit.",
-  "gui.hobbycrossstitch.hoop.scroll.tooltip": "Move the hoop one grid square over the cloth. Hold Shift to move all the stitches a grid square instead (the hoop stays put). The arrow keys do the same; the mouse wheel moves the hoop. Scroll all the way up to see the grid numbers.",
+  "gui.hobbycrossstitch.hoop.scroll.tooltip": "Move the hoop over the cloth. Hold Shift to move all the stitches instead. Past the top and left edge are the grid numbers.",
   "gui.hobbycrossstitch.hoop.zoom_in.tooltip": "Zoom in: bigger stitches, fewer of them in the hoop (Ctrl + mouse wheel)",
   "gui.hobbycrossstitch.hoop.zoom_out.tooltip": "Zoom out: smaller stitches, more of them in the hoop (Ctrl + mouse wheel)",
   "gui.hobbycrossstitch.hoop.shape.square": "Square",
@@ -92,5 +92,8 @@
   "gui.hobbycrossstitch.hoop.move.down": "Move stitches down",
   "gui.hobbycrossstitch.hoop.move.tooltip": "Move every stitch one grid square over the cloth. Shift with the arrows on the hoop does the same.",
   "gui.hobbycrossstitch.hoop.info": "%s stitches, %s colors, %s x %s",
-  "gui.hobbycrossstitch.hoop.info.empty": "No stitches yet"
+  "gui.hobbycrossstitch.hoop.info.empty": "No stitches yet",
+  "gui.hobbycrossstitch.hoop.tab.threads.short": "Threads",
+  "gui.hobbycrossstitch.hoop.color.find.short": "Find a thread",
+  "gui.hobbycrossstitch.hoop.move.short": "Move all"
 }
